@@ -48,13 +48,25 @@
         <p class="text-xs text-gray-400 mt-4">首次使用请通过团长提供的邀请链接注册</p>
       </div>
       <div class="text-center">
-        <a href="#" onclick="event.preventDefault(); document.getElementById('adminLoginForm').classList.toggle('hidden');" class="text-sm text-gray-500 hover:text-blue-600 hover:underline">管理员登录</a>
+        <a href="#" onclick="event.preventDefault(); Aoi.showScreen('screen-admin-auth');" class="text-sm text-gray-500 hover:text-blue-600 hover:underline">管理员登录</a>
       </div>
-      <form id="adminLoginForm" onsubmit="Aoi.auth.login(); return false;" class="hidden mt-5 px-6 py-5 border-t border-gray-200 space-y-3">
-        <input id="loginUsername" type="text" placeholder="管理员用户名" autocomplete="username" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
-        <input id="loginPassword" type="password" placeholder="密码" autocomplete="current-password" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
-        <button type="submit" class="w-full border border-gray-300 hover:bg-gray-100 font-semibold py-2 rounded text-sm">登录</button>
+    </div>
+  </section>
+
+  <!-- 独立管理员登录页 -->
+  <section id="screen-admin-auth" data-screen class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-xl border border-gray-200 shadow-sm p-7">
+      <div class="text-center mb-6">
+        <div class="text-3xl mb-3" aria-hidden="true">🔐</div>
+        <h1 class="text-xl font-bold mb-1">管理员登录</h1>
+        <p class="text-sm text-gray-500">登录 Novera 管理后台</p>
+      </div>
+      <form id="adminLoginForm" onsubmit="Aoi.auth.login(); return false;" class="space-y-3">
+        <input id="loginUsername" type="text" placeholder="管理员用户名" autocomplete="username" class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm">
+        <input id="loginPassword" type="password" placeholder="密码" autocomplete="current-password" class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm">
+        <button type="submit" class="w-full btn-primary font-bold py-3 rounded-lg">登录</button>
       </form>
+      <a class="block mt-5 text-center text-sm text-gray-500 hover:text-blue-600 hover:underline cursor-pointer" onclick="Aoi.showScreen('screen-auth')">← 返回团员登录页</a>
     </div>
   </section>
 
