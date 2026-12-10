@@ -75,3 +75,14 @@ describe('016 账号和团队审核状态保护', () => {
     expect(sql).toMatch(/团员账号尚未通过审核或已被停用/);
   });
 });
+
+describe('017 全局账号状态与首次团队审核衔接', () => {
+  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210191000_member_account_first_approval_017.sql'), 'utf8');
+  it('首次批准任一团队时只把 pending 全局账号转为 approved', () => {
+    expect(sql).toMatch(/if p_status = 'approved' then[\s\S]*status = 'approved'[\s\S]*status = 'pending'/);
+  });
+  it('不因一个团队的审核自动批准其他团队', () => {
+    expect(sql).toMatch(/member_team_memberships/);
+    expect(sql).not.toMatch(/update public\.member_team_memberships[\s\S]*where user_id = p_user_id and team_id <> p_team_id/);
+  });
+});
