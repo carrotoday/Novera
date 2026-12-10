@@ -667,7 +667,6 @@ body, body.bg-gray-100 {
   --primary-active: #5d8191;
 }
 #screen-auth {
-  display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100svh;
