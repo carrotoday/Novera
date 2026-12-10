@@ -63,3 +63,15 @@ describe('015 数据库迁移包含自动绑定和付款团期隔离', () => {
     expect(sql).not.toMatch(/同一批次涉及其他团期，付款记录无法安全区分/);
   });
 });
+
+describe('016 账号和团队审核状态保护', () => {
+  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210190500_member_scope_approval_guard_016.sql'), 'utf8');
+  it('自动绑定只为全局账号和团队资格均已批准的成员增加团期', () => {
+    expect(sql).toMatch(/a\.status = 'approved'/);
+    expect(sql).toMatch(/m\.status = 'approved'/);
+  });
+  it('团员读取与写入都要求全局账号通过审核', () => {
+    expect(sql).toMatch(/join public\.member_accounts account[\s\S]*account\.status = 'approved'/);
+    expect(sql).toMatch(/团员账号尚未通过审核或已被停用/);
+  });
+});

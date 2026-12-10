@@ -75,8 +75,7 @@ Aoi.approval.selection = function () {
   catch (e) { return null; }
 };
 Aoi.approval.batchScopes = function (batchId) {
-  var scopes = Aoi.approval.activitiesForBatch(batchId);
-  return scopes.length ? scopes : (Aoi.orders.ensure().activities || []).slice();
+  return Aoi.approval.activitiesForBatch(batchId);
 };
 
 Aoi.approval.statusBadge = function (status) {
