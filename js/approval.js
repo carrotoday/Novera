@@ -124,25 +124,32 @@ Aoi.approval.render = function () {
 
 // 写入交费状态
 Aoi.approval.setStatus = async function (batchId, buyer, status, scopeKey) {
-  if (!batchId || !buyer || !scopeKey) return;
-  var d = Aoi.approval.ensure(), p = Aoi.approval.getRecord(batchId, buyer, scopeKey);
-  var ok = await Aoi.confirm('确认将「' + buyer + '」在团期「' + scopeKey + '」的付款状态标记为「' + status + '」？', {
+  if (!batchId || !buyer) return;
+  var activities = Aoi.approval.activitiesForBatch(batchId, buyer);
+  if (!scopeKey) {
+    if (activities.length > 1) return; // 多团期必须明确选择，禁止误改其他团期账目。
+    scopeKey = activities.length === 1 ? activities[0] : '';
+  }
+  var storedScopeKey = scopeKey === '__legacy__' ? '' : scopeKey;
+  var scopeLabel = scopeKey === '__legacy__' ? '在未指定团期的' : (scopeKey ? '在团期「' + scopeKey + '」的' : '');
+  var d = Aoi.approval.ensure(), p = Aoi.approval.getRecord(batchId, buyer, storedScopeKey || null);
+  var ok = await Aoi.confirm('确认将「' + buyer + '」' + scopeLabel + '付款状态标记为「' + status + '」？', {
     title: status === '已交' ? '确认收款' : '确认驳回',
     okText: status === '已交' ? '确认已交' : '确认驳回', danger: status === '已驳回'
   });
   if (!ok) return;
-  if (p) { p.scopeKey = scopeKey; p.status = status; }
-  else d.payments.push({ id: Aoi.genId(), batchId: batchId, buyer: buyer, scopeKey: scopeKey, status: status });
+  if (p) { if (storedScopeKey) p.scopeKey = storedScopeKey; p.status = status; }
+  else d.payments.push({ id: Aoi.genId(), batchId: batchId, buyer: buyer, scopeKey: storedScopeKey || '', status: status });
   d.notifications = d.notifications || [];
   d.notifications.push(Aoi.notify.buildAction(
     status === '已交' ? 'paid' : 'rejected', batchId, buyer,
     status === '已交'
-      ? '你的国际费已确认到账（团期 ' + scopeKey + '，批次 ' + Aoi.orders.batchDate(batchId) + '），无需再操作'
-      : '你的交费凭证被驳回（团期 ' + scopeKey + '，批次 ' + Aoi.orders.batchDate(batchId) + '），请重新提交付款凭证',
-    scopeKey
+      ? '你的国际费已确认到账' + (storedScopeKey ? '（团期 ' + storedScopeKey + '）' : '') + '（批次 ' + Aoi.orders.batchDate(batchId) + '），无需再操作'
+      : '你的交费凭证被驳回' + (storedScopeKey ? '（团期 ' + storedScopeKey + '）' : '') + '（批次 ' + Aoi.orders.batchDate(batchId) + '），请重新提交付款凭证',
+    storedScopeKey || ''
   ));
   await Aoi.saveTeamData(d); Aoi.approval.render();
-  Aoi.toast(buyer + '（' + scopeKey + '）→ ' + status, 'success');
+  Aoi.toast(buyer + (scopeKey === '__legacy__' ? '（未指定团期）' : (scopeKey ? '（' + scopeKey + '）' : '')) + ' → ' + status, 'success');
   Aoi.overview.render(); Aoi.notify.sync();
 };
 

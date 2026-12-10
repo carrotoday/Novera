@@ -86,7 +86,9 @@ Aoi.notify.sync = async function () {
     var d = Aoi.notify.ensure(), seen = {}, added = 0, remindKeys = {};
     d.notifications.forEach(function (item) { seen[Aoi.notify.keyOf(item)] = 1; });
     d.batches.forEach(function (batch) {
-      Aoi.approval.batchScopes(batch.id).forEach(function (scopeKey) {
+      var scopes = Aoi.approval.batchScopes(batch.id);
+      if (!scopes.length) scopes = [null];
+      scopes.forEach(function (scopeKey) {
         Aoi.approval.buyerSummary(batch.id, scopeKey).forEach(function (row) {
           if (row.status !== '待交' && row.status !== '已驳回') return;
           remindKeys[row.buyer + '|' + batch.id + '|' + scopeKey] = 1;
@@ -134,7 +136,9 @@ Aoi.notify.generate = async function (type) {
   if (!batchId) { Aoi.toast('请先选择批次', 'warning'); return; }
   var d = Aoi.notify.ensure(), created = 0;
   if (type === 'remind') {
-    Aoi.approval.batchScopes(batchId).forEach(function (scopeKey) {
+    var scopes = Aoi.approval.batchScopes(batchId);
+    if (!scopes.length) scopes = [null];
+    scopes.forEach(function (scopeKey) {
       Aoi.approval.buyerSummary(batchId, scopeKey).forEach(function (row) {
         if (row.status !== '待交' && row.status !== '已驳回') return;
         d.notifications.push(Aoi.notify.buildRemind(batchId, row.buyer, row.intlFee, row.status, scopeKey));
