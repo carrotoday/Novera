@@ -768,10 +768,11 @@ textarea:focus {
 }
 
 
-/* Novera · exact user-provided two-cat kaomoji */
+
+/* Fixed character cells prevent mixed Unicode fallback fonts from shifting the cat layout. */
 #screen-auth .login-kaomoji {
   display: block;
-  width: fit-content;
+  width: max-content;
   max-width: 100%;
   margin: 0 auto 1.75rem;
   overflow: visible;
@@ -782,5 +783,29 @@ textarea:focus {
   line-height: 1.65;
   letter-spacing: 0;
   text-align: left;
-  white-space: pre;
+  white-space: nowrap;
+}
+#screen-auth .login-kaomoji-line {
+  display: flex;
+  width: max-content;
+  height: 1.65em;
+  white-space: nowrap;
+}
+#screen-auth .login-kaomoji-cell {
+  display: block;
+  flex: 0 0 1ch;
+  width: 1ch;
+  height: 1.65em;
+  overflow: visible;
+  text-align: center;
+  line-height: 1.65;
+}
+#screen-auth .login-kaomoji-cell.is-wide {
+  flex-basis: 2ch;
+  width: 2ch;
+}
+@media (max-width: 360px) {
+  #screen-auth .login-kaomoji {
+    font-size: .88rem;
+  }
 }
