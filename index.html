@@ -1527,6 +1527,8 @@
       const lineHeight = 1.65;
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", `0 0 ${totalWidth} ${rows.length * lineHeight}`);
+      svg.setAttribute("width", `${totalWidth}em`);
+      svg.setAttribute("height", `${rows.length * lineHeight}em`);
       svg.setAttribute("role", "img");
       svg.setAttribute("aria-label", element.getAttribute("aria-label") || "颜文字");
       svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
