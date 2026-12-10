@@ -52,12 +52,22 @@ Aoi.intl.buyerTotalsByScope = function (batchId, items) {
   var feeByKey = {}; items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
   var totals = {};
   Aoi.orders.ensure().orders.forEach(function (o) {
-    if (o.batchId !== batchId || !o.activity) return;
-    var key = JSON.stringify([o.buyer, o.activity]);
-    if (!totals[key]) totals[key] = { buyer: o.buyer, scopeKey: o.activity, intlFee: 0 };
+    if (o.batchId !== batchId) return;
+    var scopeKey = o.activity || '';
+    var key = JSON.stringify([o.buyer, scopeKey]);
+    if (!totals[key]) totals[key] = { buyer: o.buyer, scopeKey: scopeKey, intlFee: 0 };
     totals[key].intlFee += (feeByKey[o.type + '|' + o.model] || 0) * (o.count || 0);
   });
   return Object.keys(totals).map(function (key) { return totals[key]; });
+};
+
+// 旧版模块兼容接口。新账目应使用 buyerTotalsByScope，避免跨团期合并。
+Aoi.intl.buyerTotals = function (batchId, items) {
+  var totals = {};
+  Aoi.intl.buyerTotalsByScope(batchId, items).forEach(function (row) {
+    totals[row.buyer] = (totals[row.buyer] || 0) + row.intlFee;
+  });
+  return totals;
 };
 
 // 每人应付国际费明细：购买内容聚合 + 货物件数（v3.17.0，买家/发货核对用）+ 国际金额 + 国内额外金额（读交费记录）
@@ -65,9 +75,10 @@ Aoi.intl.buyerRows = function (batchId, items) {
   var feeByKey = {}; items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
   var map = {};
   Aoi.orders.ensure().orders.forEach(function (o) {
-    if (o.batchId !== batchId || !o.activity) return;
-    var key = JSON.stringify([o.buyer, o.activity]);
-    if (!map[key]) map[key] = { buyer: o.buyer, scopeKey: o.activity, content: {}, intl: 0, count: 0 };
+    if (o.batchId !== batchId) return;
+    var scopeKey = o.activity || '';
+    var key = JSON.stringify([o.buyer, scopeKey]);
+    if (!map[key]) map[key] = { buyer: o.buyer, scopeKey: scopeKey, content: {}, intl: 0, count: 0 };
     var m = map[key], itemKey = o.type + '|' + o.model;
     m.intl += (feeByKey[itemKey] || 0) * (o.count || 0); m.count += o.count || 0;
     if (!m.content[itemKey]) m.content[itemKey] = { type: o.type, model: o.model, count: 0 };

@@ -55,7 +55,7 @@ Aoi.approval.buyerSummary = function (batchId, scopeKey) {
   var items = batch ? Aoi.intl.buildItems(batch) : [], feeByKey = {}, map = {};
   items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
   d.orders.forEach(function (o) {
-    if (o.batchId !== batchId || (scopeKey != null && o.activity !== scopeKey)) return;
+    if (o.batchId !== batchId || (scopeKey === '__legacy__' ? !!o.activity : (scopeKey != null && (o.activity || '') !== scopeKey))) return;
     if (!map[o.buyer]) map[o.buyer] = { buyer: o.buyer, goods: 0, intlFee: 0 };
     map[o.buyer].goods += (o.price != null) ? o.price * o.count : 0;
     map[o.buyer].intlFee += (feeByKey[o.type + '|' + o.model] || 0) * (o.count || 0);
@@ -63,7 +63,7 @@ Aoi.approval.buyerSummary = function (batchId, scopeKey) {
   var rows = Object.keys(map).map(function (buyer) {
     var m = map[buyer], rec = Aoi.approval.getRecord(batchId, buyer, scopeKey);
     m.intlFee = rec && rec.intlFee != null ? rec.intlFee : m.intlFee;
-    m.status = rec ? rec.status : '待交'; m.receipt = rec ? rec.receipt : null; m.scopeKey = scopeKey || '';
+    m.status = rec ? rec.status : '待交'; m.receipt = rec ? rec.receipt : null; m.scopeKey = scopeKey === '__legacy__' ? '' : (scopeKey || '');
     return m;
   }).sort(function (x, y) { return x.buyer < y.buyer ? -1 : 1; });
   memo[memoKey] = rows; return rows;
@@ -75,7 +75,12 @@ Aoi.approval.selection = function () {
   catch (e) { return null; }
 };
 Aoi.approval.batchScopes = function (batchId) {
-  return Aoi.approval.activitiesForBatch(batchId);
+  var scopes = Aoi.approval.activitiesForBatch(batchId);
+  var hasLegacyOrders = Aoi.orders.ensure().orders.some(function (order) {
+    return order.batchId === batchId && !order.activity;
+  });
+  if (hasLegacyOrders) scopes.push('__legacy__');
+  return scopes;
 };
 
 Aoi.approval.statusBadge = function (status) {
@@ -162,7 +167,7 @@ Aoi.approval.refillBatches = function () {
   var previous = el.value, d = Aoi.orders.ensure(), options = [];
   (d.batches || []).forEach(function (batch) {
     Aoi.approval.batchScopes(batch.id).forEach(function (scopeKey) {
-      options.push({ value: JSON.stringify([batch.id, scopeKey]), label: Aoi.orders.batchDate(batch.id) + ' · ' + scopeKey });
+      options.push({ value: JSON.stringify([batch.id, scopeKey]), label: Aoi.orders.batchDate(batch.id) + ' · ' + (scopeKey === '__legacy__' ? '未指定团期（旧订单）' : scopeKey) });
     });
   });
   el.innerHTML = '<option value="">选择批次 / 团期…</option>' + options.map(function (o) {

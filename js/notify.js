@@ -50,9 +50,9 @@ Aoi.notify.keyOf = function (n) {
 
 Aoi.notify.buildRemind = function (batchId, buyer, fee, status, scopeKey) {
   return {
-    id: Aoi.genId(), type: 'remind', buyer: buyer, batchId: batchId, scopeKey: scopeKey || '',
+    id: Aoi.genId(), type: 'remind', buyer: buyer, batchId: batchId, scopeKey: scopeKey === '__legacy__' ? '' : (scopeKey || ''),
     title: '催缴通知',
-    body: buyer + '（' + (scopeKey || '未指定团期') + '）：应付国际费 ¥' + fee.toFixed(2)
+    body: buyer + '（' + (scopeKey === '__legacy__' ? '未指定团期' : (scopeKey || '未指定团期')) + '）：应付国际费 ¥' + fee.toFixed(2)
       + (status === '已驳回' ? '（此前已驳回，请重新交费）' : '（请尽快交费）'),
     date: new Date().toISOString().slice(0, 10), sent: false
   };
@@ -62,9 +62,9 @@ Aoi.notify.buildRemind = function (batchId, buyer, fee, status, scopeKey) {
 Aoi.notify.buildShipped = function (batchId, buyer, orders, scopeKey) {
   var tracks = orders.map(function (o) { return o.tracking || '（无单号）'; }).join('、');
   return {
-    id: Aoi.genId(), type: 'shipped', buyer: buyer, batchId: batchId, scopeKey: scopeKey || '',
+    id: Aoi.genId(), type: 'shipped', buyer: buyer, batchId: batchId, scopeKey: scopeKey === '__legacy__' ? '' : (scopeKey || ''),
     title: '发货通知',
-    body: buyer + '（' + (scopeKey || '未指定团期') + '）：你的 ' + orders.length + ' 件商品已发货，快递单号：' + tracks,
+    body: buyer + '（' + (scopeKey === '__legacy__' ? '未指定团期' : (scopeKey || '未指定团期')) + '）：你的 ' + orders.length + ' 件商品已发货，快递单号：' + tracks,
     date: new Date().toISOString().slice(0, 10), sent: false
   };
 };
@@ -73,7 +73,7 @@ Aoi.notify.buildShipped = function (batchId, buyer, orders, scopeKey) {
 Aoi.notify.buildAction = function (type, batchId, buyer, detail, scopeKey) {
   var titles = { paid: '交费确认', rejected: '交费驳回', arrived: '到货通知' };
   return {
-    id: Aoi.genId(), type: type, buyer: buyer, batchId: batchId, scopeKey: scopeKey || '',
+    id: Aoi.genId(), type: type, buyer: buyer, batchId: batchId, scopeKey: scopeKey === '__legacy__' ? '' : (scopeKey || ''),
     title: titles[type] || type,
     body: buyer + '：' + detail,
     date: new Date().toISOString().slice(0, 10), sent: false

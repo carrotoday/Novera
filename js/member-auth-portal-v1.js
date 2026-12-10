@@ -18,7 +18,7 @@ Aoi.memberAuthPortal._date = function (batchId, batches) {
 Aoi.memberAuthPortal._paymentStatus = function (batchId, buyers, payments, scopeKey) {
   var statuses = buyers.map(function (buyer) {
     var record = (payments || []).find(function (item) {
-      return item.batchId === batchId && item.buyer === buyer && item.scopeKey === scopeKey;
+      return item.batchId === batchId && item.buyer === buyer && (item.scopeKey || '') === (scopeKey || '');
     });
     return record ? record.status : '待交';
   });
@@ -44,9 +44,10 @@ Aoi.memberAuthPortal.renderAnnouncements = function (data) {
 Aoi.memberAuthPortal.renderFees = function (data, cns) {
   var orders = data.orders || [], batches = data.batches || [], payments = data.payments || [], groups = {};
   orders.forEach(function (order) {
-    if (!order.batchId || !order.activity || cns.indexOf(order.buyer) < 0) return;
-    var key = JSON.stringify([order.batchId, order.activity]);
-    if (!groups[key]) groups[key] = { batchId: order.batchId, scopeKey: order.activity, orders: [] };
+    if (!order.batchId || cns.indexOf(order.buyer) < 0) return;
+    var scopeKey = order.activity || '';
+    var key = JSON.stringify([order.batchId, scopeKey]);
+    if (!groups[key]) groups[key] = { batchId: order.batchId, scopeKey: scopeKey, orders: [] };
     groups[key].orders.push(order);
   });
   var groupKeys = Object.keys(groups).sort(function (left, right) {
@@ -61,7 +62,7 @@ Aoi.memberAuthPortal.renderFees = function (data, cns) {
     var count = mine.reduce(function (sum, order) { return sum + (Number(order.count) || 0); }, 0);
     var fee = 0, feeKnown = buyers.length > 0;
     buyers.forEach(function (buyer) {
-      var record = payments.find(function (item) { return item.batchId === batchId && item.buyer === buyer && item.scopeKey === scopeKey; });
+      var record = payments.find(function (item) { return item.batchId === batchId && item.buyer === buyer && (item.scopeKey || '') === (scopeKey || ''); });
       if (!record || record.intlFee == null || !Number.isFinite(Number(record.intlFee))) feeKnown = false;
       else fee += Number(record.intlFee);
     });
