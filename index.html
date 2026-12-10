@@ -45,7 +45,7 @@
         <h1 class="text-2xl md:text-3xl font-bold mb-3">欢迎来到 Novera</h1>
         <p class="text-sm text-gray-500 mb-8">小动物们已经准备好啦，登录后查看你的订单与付款状态</p>
         <button type="button" onclick="Aoi.memberAuthUI.open()" class="w-full btn-primary font-bold py-4 rounded-lg text-base">团员登录 / 注册</button>
-        <p class="mt-5 text-center text-xs"><a href="#" onclick="event.preventDefault(); Aoi.showScreen('screen-admin-auth');" class="admin-login-link">管理员登录</a></p>
+        <p class="mt-5 text-center text-xs"><a href="#" onclick="event.preventDefault(); Aoi.showScreen('screen-admin-auth');" class="admin-login-link">团长登录</a></p>
       </div>
     </div>
   </section>
@@ -55,7 +55,7 @@
     <div class="w-full max-w-sm bg-white rounded-xl border border-gray-200 shadow-sm p-7">
       <div class="text-center mb-6">
         <div class="text-3xl mb-3" aria-hidden="true">🔐</div>
-        <h1 class="text-xl font-bold mb-1">管理员登录</h1>
+        <h1 class="text-xl font-bold mb-1">团长登录</h1>
         <p class="text-sm text-gray-500">登录 Novera 管理后台</p>
       </div>
       <form id="adminLoginForm" onsubmit="Aoi.auth.login(); return false;" class="space-y-3">
@@ -108,7 +108,7 @@
         <h1 class="text-xl font-bold mb-1">团员中心</h1>
         <p class="text-sm text-gray-500 mb-5">团员请使用邮箱账号登录。旧版团员密钥入口已停用。</p>
         <button type="button" onclick="Aoi.memberAuthUI.open()" class="w-full btn-primary font-bold py-2 rounded">团员账号登录</button>
-        <a class="block mt-3 text-sm text-blue-500 hover:underline cursor-pointer" onclick="Aoi.showScreen('screen-auth')">← 团长 / 管理员登录</a>
+        <a class="block mt-3 text-sm text-blue-500 hover:underline cursor-pointer" onclick="Aoi.showScreen('screen-auth')">← 团长登录</a>
       </div>
     </div>
 
