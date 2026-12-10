@@ -45,34 +45,35 @@ Aoi.notify.prune = function (d) {
 
 // 去重键：同类型 × 买家 × 批次只自动提醒一次
 Aoi.notify.keyOf = function (n) {
-  return n.type + '|' + (n.buyer || '') + '|' + (n.batchId || '');
+  return n.type + '|' + (n.buyer || '') + '|' + (n.batchId || '') + '|' + (n.scopeKey || '');
 };
 
-Aoi.notify.buildRemind = function (batchId, buyer, fee, status) {
+Aoi.notify.buildRemind = function (batchId, buyer, fee, status, scopeKey) {
   return {
-    id: Aoi.genId(), type: 'remind', buyer: buyer, batchId: batchId,
+    id: Aoi.genId(), type: 'remind', buyer: buyer, batchId: batchId, scopeKey: scopeKey || '',
     title: '催缴通知',
-    body: buyer + '：应付国际费 ¥' + fee.toFixed(2) + (status === '已驳回' ? '（此前已驳回，请重新交费）' : '（请尽快交费）'),
+    body: buyer + '（' + (scopeKey || '未指定团期') + '）：应付国际费 ¥' + fee.toFixed(2)
+      + (status === '已驳回' ? '（此前已驳回，请重新交费）' : '（请尽快交费）'),
     date: new Date().toISOString().slice(0, 10), sent: false
   };
 };
 
 // 发货文案（同批次同买家聚合）
-Aoi.notify.buildShipped = function (batchId, buyer, orders) {
+Aoi.notify.buildShipped = function (batchId, buyer, orders, scopeKey) {
   var tracks = orders.map(function (o) { return o.tracking || '（无单号）'; }).join('、');
   return {
-    id: Aoi.genId(), type: 'shipped', buyer: buyer, batchId: batchId,
+    id: Aoi.genId(), type: 'shipped', buyer: buyer, batchId: batchId, scopeKey: scopeKey || '',
     title: '发货通知',
-    body: buyer + '：你的 ' + orders.length + ' 件商品已发货，快递单号：' + tracks,
+    body: buyer + '（' + (scopeKey || '未指定团期') + '）：你的 ' + orders.length + ' 件商品已发货，快递单号：' + tracks,
     date: new Date().toISOString().slice(0, 10), sent: false
   };
 };
 
 // 动作触发的通知（v3.4.0 F1）：审批结果 / 标记到货。type ∈ paid | rejected | arrived
-Aoi.notify.buildAction = function (type, batchId, buyer, detail) {
+Aoi.notify.buildAction = function (type, batchId, buyer, detail, scopeKey) {
   var titles = { paid: '交费确认', rejected: '交费驳回', arrived: '到货通知' };
   return {
-    id: Aoi.genId(), type: type, buyer: buyer, batchId: batchId,
+    id: Aoi.genId(), type: type, buyer: buyer, batchId: batchId, scopeKey: scopeKey || '',
     title: titles[type] || type,
     body: buyer + '：' + detail,
     date: new Date().toISOString().slice(0, 10), sent: false
@@ -82,53 +83,43 @@ Aoi.notify.buildAction = function (type, batchId, buyer, detail) {
 // 自动同步：按当前数据补齐未通知的催缴/发货（幂等去重）
 Aoi.notify.sync = async function () {
   try {
-    var d = Aoi.notify.ensure();
-    var seen = {};
-    d.notifications.forEach(function (n) { seen[Aoi.notify.keyOf(n)] = 1; });
-    var added = 0;
-    var remindKeys = {};
-
-    d.batches.forEach(function (b) {
-      Aoi.approval.buyerSummary(b.id).forEach(function (r) {
-        if (r.status !== '待交' && r.status !== '已驳回') return;
-        remindKeys[r.buyer + '|' + b.id] = 1;
-        var n = Aoi.notify.buildRemind(b.id, r.buyer, r.intlFee, r.status);
-        if (seen[Aoi.notify.keyOf(n)]) return;
-        d.notifications.push(n); seen[Aoi.notify.keyOf(n)] = 1; added++;
+    var d = Aoi.notify.ensure(), seen = {}, added = 0, remindKeys = {};
+    d.notifications.forEach(function (item) { seen[Aoi.notify.keyOf(item)] = 1; });
+    d.batches.forEach(function (batch) {
+      Aoi.approval.batchScopes(batch.id).forEach(function (scopeKey) {
+        Aoi.approval.buyerSummary(batch.id, scopeKey).forEach(function (row) {
+          if (row.status !== '待交' && row.status !== '已驳回') return;
+          remindKeys[row.buyer + '|' + batch.id + '|' + scopeKey] = 1;
+          var item = Aoi.notify.buildRemind(batch.id, row.buyer, row.intlFee, row.status, scopeKey);
+          if (seen[Aoi.notify.keyOf(item)]) return;
+          d.notifications.push(item); seen[Aoi.notify.keyOf(item)] = 1; added++;
+        });
       });
     });
-
-    // 已缴费/待审核的成员不再催缴：清除过期的未发催缴通知
     var pruned = 0;
-    d.notifications = d.notifications.filter(function (n) {
-      if (n.type !== 'remind' || n.sent) return true;
-      if (remindKeys[(n.buyer || '') + '|' + (n.batchId || '')]) return true;
-      pruned++;
-      return false;
+    d.notifications = d.notifications.filter(function (item) {
+      if (item.type !== 'remind' || item.sent) return true;
+      var key = (item.buyer || '') + '|' + (item.batchId || '') + '|' + (item.scopeKey || '');
+      if (remindKeys[key]) return true;
+      pruned++; return false;
     });
-
     var byBuyer = {};
-    d.orders.forEach(function (o) {
-      if ((o.shipped || '未发') !== '已发') return;
-      var k = o.buyer + '|' + (o.batchId || '');
-      if (!byBuyer[k]) byBuyer[k] = { buyer: o.buyer, batchId: o.batchId, orders: [] };
-      byBuyer[k].orders.push(o);
+    d.orders.forEach(function (order) {
+      if ((order.shipped || '未发') !== '已发' || !order.activity) return;
+      var key = order.buyer + '|' + (order.batchId || '') + '|' + order.activity;
+      if (!byBuyer[key]) byBuyer[key] = { buyer: order.buyer, batchId: order.batchId, scopeKey: order.activity, orders: [] };
+      byBuyer[key].orders.push(order);
     });
-    Object.keys(byBuyer).forEach(function (k) {
-      var g = byBuyer[k];
-      var n = Aoi.notify.buildShipped(g.batchId, g.buyer, g.orders);
-      if (seen[Aoi.notify.keyOf(n)]) return;
-      d.notifications.push(n); seen[Aoi.notify.keyOf(n)] = 1; added++;
+    Object.keys(byBuyer).forEach(function (key) {
+      var group = byBuyer[key], item = Aoi.notify.buildShipped(group.batchId, group.buyer, group.orders, group.scopeKey);
+      if (seen[Aoi.notify.keyOf(item)]) return;
+      d.notifications.push(item); seen[Aoi.notify.keyOf(item)] = 1; added++;
     });
-
     if (added || pruned) await Aoi.saveTeamData(d);
-    // v3.11.0 B6：顺带清理（已发超 30 天 / 超 500 条），有删除时一并落库
     var removed = Aoi.notify.prune(d);
     if (removed) await Aoi.saveTeamData(d);
     Aoi.notify.render();
   } catch (e) {
-    // v3.11.0：不再完全静默——控制台留痕 + 每会话一次轻提示
-    // （自动同步在登录/操作后高频触发，固定只提醒一次避免刷屏）
     if (typeof console !== 'undefined' && console.warn) console.warn('[aoi] 自动通知同步失败：', e);
     if (!Aoi.notify._syncWarned) {
       Aoi.notify._syncWarned = true;
@@ -137,28 +128,34 @@ Aoi.notify.sync = async function () {
   }
 };
 
-// 手动补发（按批次显式生成，不去重）
+// 手动补发催缴：所选批次内按团期分别生成。
 Aoi.notify.generate = async function (type) {
   var batchId = document.getElementById('notifyBatch').value;
   if (!batchId) { Aoi.toast('请先选择批次', 'warning'); return; }
-  var d = Aoi.notify.ensure();
-  var created = 0;
+  var d = Aoi.notify.ensure(), created = 0;
   if (type === 'remind') {
-    Aoi.approval.buyerSummary(batchId).forEach(function (r) {
-      if (r.status !== '待交' && r.status !== '已驳回') return;
-      d.notifications.push(Aoi.notify.buildRemind(batchId, r.buyer, r.intlFee, r.status)); created++;
+    Aoi.approval.batchScopes(batchId).forEach(function (scopeKey) {
+      Aoi.approval.buyerSummary(batchId, scopeKey).forEach(function (row) {
+        if (row.status !== '待交' && row.status !== '已驳回') return;
+        d.notifications.push(Aoi.notify.buildRemind(batchId, row.buyer, row.intlFee, row.status, scopeKey));
+        created++;
+      });
     });
   } else if (type === 'shipped') {
     var byBuyer = {};
-    d.orders.forEach(function (o) {
-      if (o.batchId !== batchId || (o.shipped || '未发') !== '已发') return;
-      if (!byBuyer[o.buyer]) byBuyer[o.buyer] = [];
-      byBuyer[o.buyer].push(o);
+    d.orders.forEach(function (order) {
+      if (order.batchId !== batchId || (order.shipped || '未发') !== '已发' || !order.activity) return;
+      var key = order.buyer + '|' + order.activity;
+      if (!byBuyer[key]) byBuyer[key] = { buyer: order.buyer, scopeKey: order.activity, orders: [] };
+      byBuyer[key].orders.push(order);
     });
-    Object.keys(byBuyer).forEach(function (k) { d.notifications.push(Aoi.notify.buildShipped(batchId, k, byBuyer[k])); created++; });
+    Object.keys(byBuyer).forEach(function (key) {
+      var group = byBuyer[key];
+      d.notifications.push(Aoi.notify.buildShipped(batchId, group.buyer, group.orders, group.scopeKey));
+      created++;
+    });
   }
-  await Aoi.saveTeamData(d);
-  Aoi.notify.render();
+  await Aoi.saveTeamData(d); Aoi.notify.render();
   Aoi.toast(created ? '已生成 ' + created + ' 条通知' : '没有需要通知的对象', created ? 'success' : 'info');
 };
 

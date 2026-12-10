@@ -179,7 +179,7 @@
         <div class="overflow-x-auto">
           <table id="memberFeeTable" class="w-full text-sm data-table responsive-cards">
             <thead><tr class="text-left text-gray-500 border-b border-gray-200">
-              <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">到货批次</th><th class="px-3 py-2 text-right">我的件数</th><th class="px-3 py-2 text-right">应付国际费</th>
+              <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">到货批次</th><th class="px-3 py-2">团期</th><th class="px-3 py-2 text-right">我的件数</th><th class="px-3 py-2 text-right">应付国际费</th>
               <th class="px-3 py-2">状态</th><th class="px-3 py-2">操作</th>
             </tr></thead>
             <tbody id="memberFeeTbody"></tbody>
@@ -1065,7 +1065,7 @@
           <div class="overflow-x-auto">
             <table id="intlBuyerTable" class="w-full text-sm data-table">
               <thead><tr class="text-left text-gray-500 border-b border-gray-200">
-                <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">购买者</th>
+                <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">购买者</th><th class="px-3 py-2">团期</th>
                 <th class="px-3 py-2">购买内容</th><th class="px-3 py-2 text-right">货物件数</th><th class="px-3 py-2 text-right">国际金额</th>
                 <th class="px-3 py-2 text-right">国内额外金额</th>
               </tr></thead>
@@ -1091,7 +1091,7 @@
       <div id="view-approval" data-view class="hidden grid gap-4">
         <div class="bg-white rounded-lg border border-gray-200 p-6">
           <h3 class="font-bold mb-2">事务审批（国际费交费审核）</h3>
-          <p class="text-sm text-gray-500 mb-3">按到货批次逐人核实国际费交费，标记已交 / 驳回</p>
+          <p class="text-sm text-gray-500 mb-3">按到货批次和团期分别核实国际费交费，标记已交 / 驳回</p>
           <select id="approvalBatch" onchange="Aoi.approval.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
         </div>
         <div class="bg-white rounded-lg border border-gray-200 p-6">

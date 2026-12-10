@@ -9,8 +9,8 @@ function setup(payments) {
     activities: ['CP27'],
     ips: [],
     orders: [
-      { id: 'o1', batchId: 'b1', buyer: '小樱', type: '吧唧', model: 'A款', price: 10, count: 2, status: '已到货' },
-      { id: 'o2', batchId: 'b1', buyer: '小明', type: '色纸', model: 'B款', price: 5, count: 1, status: '已到货' },
+      { id: 'o1', batchId: 'b1', activity: 'CP27', buyer: '小樱', type: '吧唧', model: 'A款', price: 10, count: 2, status: '已到货' },
+      { id: 'o2', batchId: 'b1', activity: 'CP27', buyer: '小明', type: '色纸', model: 'B款', price: 5, count: 1, status: '已到货' },
       { id: 'o3', batchId: null, buyer: '小樱', type: '吧唧', model: 'A款', price: 10, count: 1, status: '未到货' }
     ],
     payments: JSON.parse(JSON.stringify(payments))
@@ -23,8 +23,8 @@ describe('Aoi.approval 交费审批', () => {
     aoi.state.user = { id: 'boss', username: 'boss', role: 'super' };
     // select.value 仅在存在对应 option 时生效，先注入再选中（模拟 refillBatches 后的状态）
     const sel = doc.getElementById('approvalBatch');
-    sel.innerHTML = '<option value="b1">批次 b1</option>';
-    sel.value = 'b1';
+    sel.innerHTML = '<option value="[&quot;b1&quot;,&quot;CP27&quot;]">批次 b1 · CP27</option>';
+    sel.value = '["b1","CP27"]';
   });
 
   it('buyerSummary：只汇总本批次订单货款，无记录时状态默认待交', () => {
@@ -56,8 +56,8 @@ describe('Aoi.approval 交费审批', () => {
   it('setStatus：确认后写入交费记录', async () => {
     setup([]);
     aoi.confirm = vi.fn().mockResolvedValue(true);
-    await aoi.approval.setStatus('b1', '小明', '已交');
-    const rec = aoi.approval.getRecord('b1', '小明');
+    await aoi.approval.setStatus('b1', '小明', '已交', 'CP27');
+    const rec = aoi.approval.getRecord('b1', '小明', 'CP27');
     expect(rec.status).toBe('已交');
     expect(aoi.confirm).toHaveBeenCalledTimes(1);
   });
@@ -65,8 +65,8 @@ describe('Aoi.approval 交费审批', () => {
   it('setStatus：确认弹窗取消则不写入', async () => {
     setup([]);
     aoi.confirm = vi.fn().mockResolvedValue(false);
-    await aoi.approval.setStatus('b1', '小明', '已交');
-    expect(aoi.approval.getRecord('b1', '小明')).toBeNull();
+    await aoi.approval.setStatus('b1', '小明', '已交', 'CP27');
+    expect(aoi.approval.getRecord('b1', '小明', 'CP27')).toBeNull();
   });
 
   it('remind：催缴名单只含待交/已驳回，已交不出现', () => {
@@ -90,7 +90,7 @@ describe('Aoi.approval 交费审批', () => {
     aoi.orders.batchCount = vi.fn().mockReturnValue(3);
     aoi.approval.refillBatches();
     const sel = doc.getElementById('approvalBatch');
-    expect(sel.innerHTML).toContain('value="b1"');
-    expect(sel.innerHTML).toContain('（3）');
+    expect(sel.innerHTML).toContain('&quot;b1&quot;');
+    expect(sel.innerHTML).toContain('CP27');
   });
 });

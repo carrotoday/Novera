@@ -70,9 +70,13 @@ Aoi.stats.batchesInTerm = function (d, term) {
 
 // 批次 × 买家交费汇总（与审批页同源），供 payRows / buyerRows 复用
 Aoi.stats.batchSummaries = function (d, term) {
-  return Aoi.stats.batchesInTerm(d, term).map(function (b) {
-    return { batch: b, rows: Aoi.approval.buyerSummary(b.id) };
+  var out = [];
+  Aoi.stats.batchesInTerm(d, term).forEach(function (batch) {
+    Aoi.approval.batchScopes(batch.id).forEach(function (scopeKey) {
+      out.push({ batch: batch, scopeKey: scopeKey, rows: Aoi.approval.buyerSummary(batch.id, scopeKey) });
+    });
   });
+  return out;
 };
 
 // 交费汇总（金额口径）：{已交:{cnt,fee}, 待审核:…, 待交:…, 已驳回:…}

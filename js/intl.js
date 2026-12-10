@@ -48,50 +48,42 @@ Aoi.intl.buildItems = function (batch) {
 };
 
 // 每人应付国际费（按订单归属累加）
-Aoi.intl.buyerTotals = function (batchId, items) {
-  var feeByKey = {};
-  items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
-  var d = Aoi.orders.ensure();
+Aoi.intl.buyerTotalsByScope = function (batchId, items) {
+  var feeByKey = {}; items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
   var totals = {};
-  d.orders.forEach(function (o) {
-    if (o.batchId !== batchId) return;
-    var key = o.type + '|' + o.model;
-    totals[o.buyer] = (totals[o.buyer] || 0) + (feeByKey[key] || 0) * o.count;
+  Aoi.orders.ensure().orders.forEach(function (o) {
+    if (o.batchId !== batchId || !o.activity) return;
+    var key = JSON.stringify([o.buyer, o.activity]);
+    if (!totals[key]) totals[key] = { buyer: o.buyer, scopeKey: o.activity, intlFee: 0 };
+    totals[key].intlFee += (feeByKey[o.type + '|' + o.model] || 0) * (o.count || 0);
   });
-  return totals;
+  return Object.keys(totals).map(function (key) { return totals[key]; });
 };
 
 // 每人应付国际费明细：购买内容聚合 + 货物件数（v3.17.0，买家/发货核对用）+ 国际金额 + 国内额外金额（读交费记录）
 Aoi.intl.buyerRows = function (batchId, items) {
-  var feeByKey = {};
-  items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
-  var d = Aoi.orders.ensure();
+  var feeByKey = {}; items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
   var map = {};
-  d.orders.forEach(function (o) {
-    if (o.batchId !== batchId) return;
-    var key = o.type + '|' + o.model;
-    if (!map[o.buyer]) map[o.buyer] = { content: {}, intl: 0, count: 0 };
-    var m = map[o.buyer];
-    m.intl += (feeByKey[key] || 0) * o.count;
-    m.count += o.count || 0;
-    // 同商品多笔订单合并为一条（v3.17.2），按首次出现顺序展示
-    if (!m.content[key]) m.content[key] = { type: o.type, model: o.model, count: 0 };
-    m.content[key].count += o.count || 0;
+  Aoi.orders.ensure().orders.forEach(function (o) {
+    if (o.batchId !== batchId || !o.activity) return;
+    var key = JSON.stringify([o.buyer, o.activity]);
+    if (!map[key]) map[key] = { buyer: o.buyer, scopeKey: o.activity, content: {}, intl: 0, count: 0 };
+    var m = map[key], itemKey = o.type + '|' + o.model;
+    m.intl += (feeByKey[itemKey] || 0) * (o.count || 0); m.count += o.count || 0;
+    if (!m.content[itemKey]) m.content[itemKey] = { type: o.type, model: o.model, count: 0 };
+    m.content[itemKey].count += o.count || 0;
   });
-  return Object.keys(map).map(function (buyer) {
-    var m = map[buyer];
-    var rec = Aoi.approval.getRecord(batchId, buyer);
+  return Object.keys(map).map(function (key) {
+    var m = map[key], rec = Aoi.approval.getRecord(batchId, m.buyer, m.scopeKey);
     return {
-      buyer: buyer,
+      buyer: m.buyer, scopeKey: m.scopeKey,
       content: Object.keys(m.content).map(function (k) {
-        var c = m.content[k];
-        return c.type + '-' + c.model + ' ×' + c.count;
+        var c = m.content[k]; return c.type + '-' + c.model + ' ×' + c.count;
       }).join('，'),
-      count: m.count,
-      intl: m.intl,
-      domestic: (rec && rec.domesticFee != null) ? rec.domesticFee : ''
+      count: m.count, intl: m.intl,
+      domestic: rec && rec.domesticFee != null ? rec.domesticFee : ''
     };
-  }).sort(function (a, b) { return b.intl - a.intl; });
+  }).sort(function (x, y) { return x.scopeKey === y.scopeKey ? (x.buyer < y.buyer ? -1 : 1) : (x.scopeKey < y.scopeKey ? -1 : 1); });
 };
 
 // 仪表盘数据：已分摊 / 目标金额 插值与正负差值（v1.9.0 恢复缺失的差值显示）
@@ -170,14 +162,16 @@ Aoi.intl.render = function () {
   var rows = Aoi.intl.buyerRows(batch.id, items);
   var btbody = document.getElementById('intlBuyerTbody');
   btbody.innerHTML = rows.map(function (r, i) {
-    var b = r.buyer.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    var b = encodeURIComponent(r.buyer).replace(/'/g, '%27');
+    var scopeArg = encodeURIComponent(r.scopeKey).replace(/'/g, '%27');
     return '<tr class="border-b border-gray-100 hover:bg-gray-50">'
       + '<td class="px-2 py-2 text-right text-gray-400 select-none">' + (i + 1) + '</td>'
       + '<td class="px-3 py-2">' + Aoi.escapeHtml(r.buyer) + '</td>'
+      + '<td class="px-3 py-2">' + Aoi.escapeHtml(r.scopeKey) + '</td>'
       + '<td class="px-3 py-2 intl-content-cell">' + Aoi.escapeHtml(r.content) + '</td>'
       + '<td class="px-3 py-2 text-right">' + r.count + ' 件</td>'
       + '<td class="px-3 py-2 text-right">' + r.intl.toFixed(2) + '</td>'
-      + '<td class="px-3 py-2"><input type="number" step="0.01" value="' + (r.domestic || '') + '" onchange="Aoi.intl.setDomesticFee(\'' + batch.id + '\', \'' + b + '\', this.value)" class="w-24 border border-gray-300 rounded px-2 py-1 text-sm"></td>'
+      + '<td class="px-3 py-2"><input type="number" step="0.01" value="' + (r.domestic || '') + '" onchange="Aoi.intl.setDomesticFee(\'' + batch.id + '\', decodeURIComponent(\'' + b + '\'), decodeURIComponent(\'' + scopeArg + '\'), this.value)" class="w-24 border border-gray-300 rounded px-2 py-1 text-sm"></td>'
       + '</tr>';
   }).join('');
 };
@@ -202,27 +196,23 @@ Aoi.intl.saveTarget = async function () {
 
 // 保存分摊结果：写入每件商品国际费 + 每人待交国际运费（审批/团员端/通知据此显示）
 Aoi.intl.saveAllocation = async function () {
-  var batchId = document.getElementById('intlBatch').value;
-  var batch = Aoi.intl.getBatch(batchId);
+  var batchId = document.getElementById('intlBatch').value, batch = Aoi.intl.getBatch(batchId);
   if (!batch) { Aoi.toast('请先选择批次', 'warning'); return; }
-  var d = Aoi.approval.ensure();
-  var items = Aoi.intl.buildItems(batch);
-  var feeByKey = {};
+  var d = Aoi.approval.ensure(), items = Aoi.intl.buildItems(batch), feeByKey = {};
   items.forEach(function (it) { feeByKey[it.key] = it.weightedIntlFee; });
-  d.orders.forEach(function (o) {
-    if (o.batchId !== batchId) return;
-    o.intlFee = (feeByKey[o.type + '|' + o.model] || 0) * o.count;
-  });
-  var totals = Aoi.intl.buyerTotals(batchId, items);
-  Object.keys(totals).forEach(function (buyer) {
-    var rec = Aoi.approval.getRecord(batchId, buyer);
-    if (!rec) d.payments.push({ id: Aoi.genId(), batchId: batchId, buyer: buyer, status: '待交', intlFee: totals[buyer] });
-    else rec.intlFee = totals[buyer];
+  d.orders.forEach(function (o) { if (o.batchId === batchId) o.intlFee = (feeByKey[o.type + '|' + o.model] || 0) * o.count; });
+  Aoi.intl.buyerTotalsByScope(batchId, items).forEach(function (summary) {
+    var rec = Aoi.approval.getRecord(batchId, summary.buyer, summary.scopeKey);
+    if (!rec) d.payments.push({
+      id: Aoi.genId(), batchId: batchId, buyer: summary.buyer,
+      scopeKey: summary.scopeKey, status: '待交', intlFee: summary.intlFee
+    });
+    else { rec.scopeKey = summary.scopeKey; rec.intlFee = summary.intlFee; }
   });
   await Aoi.saveTeamData(d);
   if (Aoi.notify && Aoi.notify.sync) Aoi.notify.sync();
   if (Aoi.overview) Aoi.overview.render();
-  Aoi.toast('已保存分摊结果到商品与待交国际运费', 'success');
+  Aoi.toast('已按团期保存每人应付国际运费', 'success');
 };
 
 // 设置单位重量
@@ -256,12 +246,12 @@ Aoi.intl.resetFee = async function (key) {
 };
 
 // 保存某买家国内额外金额（写入交费记录，不重算分摊）
-Aoi.intl.setDomesticFee = async function (batchId, buyer, value) {
+Aoi.intl.setDomesticFee = async function (batchId, buyer, scopeKey, value) {
   var d = Aoi.approval.ensure();
-  var rec = Aoi.approval.getRecord(batchId, buyer);
+  var rec = Aoi.approval.getRecord(batchId, buyer, scopeKey);
   var val = parseFloat(value) || 0;
-  if (rec) rec.domesticFee = val;
-  else d.payments.push({ id: Aoi.genId(), batchId: batchId, buyer: buyer, status: '待交', domesticFee: val });
+  if (rec) { rec.scopeKey = scopeKey; rec.domesticFee = val; }
+  else d.payments.push({ id: Aoi.genId(), batchId: batchId, buyer: buyer, scopeKey: scopeKey, status: '待交', domesticFee: val });
   await Aoi.saveTeamData(d);
   Aoi.toast(buyer + ' 国内额外金额已保存', 'success');
 };

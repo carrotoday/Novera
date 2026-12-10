@@ -15,9 +15,11 @@ Aoi.memberAuthPortal._date = function (batchId, batches) {
   return batch && batch.date ? batch.date : '—';
 };
 
-Aoi.memberAuthPortal._paymentStatus = function (batchId, buyers, payments) {
+Aoi.memberAuthPortal._paymentStatus = function (batchId, buyers, payments, scopeKey) {
   var statuses = buyers.map(function (buyer) {
-    var record = (payments || []).find(function (p) { return p.batchId === batchId && p.buyer === buyer; });
+    var record = (payments || []).find(function (item) {
+      return item.batchId === batchId && item.buyer === buyer && item.scopeKey === scopeKey;
+    });
     return record ? record.status : '待交';
   });
   if (!statuses.length) return '待交';
@@ -40,42 +42,44 @@ Aoi.memberAuthPortal.renderAnnouncements = function (data) {
 };
 
 Aoi.memberAuthPortal.renderFees = function (data, cns) {
-  var orders = data.orders || [];
-  var batches = data.batches || [];
-  var payments = data.payments || [];
-  var batchIds = [];
-  orders.forEach(function (o) {
-    if (o.batchId && batchIds.indexOf(o.batchId) < 0) batchIds.push(o.batchId);
+  var orders = data.orders || [], batches = data.batches || [], payments = data.payments || [], groups = {};
+  orders.forEach(function (order) {
+    if (!order.batchId || !order.activity || cns.indexOf(order.buyer) < 0) return;
+    var key = JSON.stringify([order.batchId, order.activity]);
+    if (!groups[key]) groups[key] = { batchId: order.batchId, scopeKey: order.activity, orders: [] };
+    groups[key].orders.push(order);
   });
-  batchIds.sort(function (a, b) {
-    return Aoi.memberAuthPortal._date(a, batches).localeCompare(Aoi.memberAuthPortal._date(b, batches));
+  var groupKeys = Object.keys(groups).sort(function (left, right) {
+    var a = groups[left], b = groups[right];
+    var dateA = Aoi.memberAuthPortal._date(a.batchId, batches);
+    var dateB = Aoi.memberAuthPortal._date(b.batchId, batches);
+    return dateA === dateB ? (a.scopeKey < b.scopeKey ? -1 : 1) : dateA.localeCompare(dateB);
   });
-  var rows = batchIds.map(function (batchId, index) {
-    var mine = orders.filter(function (o) { return o.batchId === batchId && cns.indexOf(o.buyer) >= 0; });
-    var batch = batches.find(function (b) { return b.id === batchId; });
-    var count = mine.reduce(function (sum, o) { return sum + (Number(o.count) || 0); }, 0);
-    var batchBuyers = Array.from(new Set(mine.map(function (o) { return o.buyer; })));
-    var fee = 0;
-    var feeKnown = batchBuyers.length > 0;
-    batchBuyers.forEach(function (buyer) {
-      var record = payments.find(function (p) { return p.batchId === batchId && p.buyer === buyer; });
+  var rows = groupKeys.map(function (key, index) {
+    var group = groups[key], batchId = group.batchId, scopeKey = group.scopeKey, mine = group.orders;
+    var buyers = Array.from(new Set(mine.map(function (order) { return order.buyer; })));
+    var count = mine.reduce(function (sum, order) { return sum + (Number(order.count) || 0); }, 0);
+    var fee = 0, feeKnown = buyers.length > 0;
+    buyers.forEach(function (buyer) {
+      var record = payments.find(function (item) { return item.batchId === batchId && item.buyer === buyer && item.scopeKey === scopeKey; });
       if (!record || record.intlFee == null || !Number.isFinite(Number(record.intlFee))) feeKnown = false;
       else fee += Number(record.intlFee);
     });
-    var status = Aoi.memberAuthPortal._paymentStatus(batchId, batchBuyers, payments);
-    var feeText = feeKnown ? '¥' + fee.toFixed(2) : '待团长核算';
+    var status = Aoi.memberAuthPortal._paymentStatus(batchId, buyers, payments, scopeKey);
     return '<tr class="border-b border-gray-100">'
       + '<td data-label="序号" class="px-2 py-2 text-right text-gray-400">' + (index + 1) + '</td>'
       + '<td data-label="到货批次" class="px-3 py-2">' + Aoi.memberAuthPortal._escape(Aoi.memberAuthPortal._date(batchId, batches)) + '</td>'
+      + '<td data-label="团期" class="px-3 py-2">' + Aoi.memberAuthPortal._escape(scopeKey) + '</td>'
       + '<td data-label="我的件数" class="px-3 py-2 text-right">' + count + ' 件</td>'
-      + '<td data-label="应付国际费" class="px-3 py-2 text-right font-semibold">' + feeText + '</td>'
+      + '<td data-label="应付国际费" class="px-3 py-2 text-right font-semibold">' + (feeKnown ? '¥' + fee.toFixed(2) : '待团长核算') + '</td>'
       + '<td data-label="状态" class="px-3 py-2">' + Aoi.approval.statusBadge(status) + '</td>'
       + '<td data-label="操作" class="px-3 py-2 text-xs text-gray-400">请在上方选择对应团期 / CN 提交凭证</td></tr>';
   });
+  rows.sort(function (x, y) { return x.scopeKey === y.scopeKey ? 0 : (x.scopeKey < y.scopeKey ? -1 : 1); });
   document.getElementById('memberFeeTbody').innerHTML = rows.length ? rows.join('')
-    : '<tr><td colspan="6" class="px-3 py-2 text-gray-400">暂无到货批次</td></tr>';
+    : '<tr><td colspan="7" class="px-3 py-2 text-gray-400">暂无到货批次</td></tr>';
   var stat = document.getElementById('memberFeeStat');
-  if (stat) stat.textContent = rows.length ? '共 ' + rows.length + ' 个到货批次' : '';
+  if (stat) stat.textContent = rows.length ? '共 ' + rows.length + ' 个批次 / 团期账目' : '';
 };
 
 Aoi.memberAuthPortal.renderOrders = function (data) {
@@ -93,7 +97,7 @@ Aoi.memberAuthPortal.renderOrders = function (data) {
     if (o.currency && o.currency !== 'cny' && o.priceOrig != null) {
       priceText += '<br><span class="text-xs text-gray-400">' + Aoi.memberAuthPortal._escape(o.priceOrig) + ' ' + Aoi.memberAuthPortal._escape(o.currency) + '</span>';
     }
-    var payment = Aoi.memberAuthPortal._paymentStatus(o.batchId, [o.buyer], payments);
+    var payment = Aoi.memberAuthPortal._paymentStatus(o.batchId, [o.buyer], payments, o.activity);
     var shipped = (o.shipped || '未发') === '已发';
     var steps = [
       ['排单', true], ['到货', o.status === '已到货'], ['交费', payment === '已交'],
