@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { aoi } from './helpers/aoi.js';
+import { aoi, win, doc } from './helpers/aoi.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -91,5 +91,43 @@ describe('018 团队审核审计参数类型', () => {
   const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210140523_member_review_audit_cast_018.sql'), 'utf8');
   it('审核成功时将 admin session JSON 转为 jsonb 写入审计', () => {
     expect(sql).toContain('admin_audit(v_admin::jsonb');
+  });
+});
+
+describe('团员门户付款列表按团期拆分', () => {
+  beforeAll(() => {
+    win.eval(readFileSync(resolve(__dirname, '../js/member-auth-portal-v1.js'), 'utf8'));
+  });
+
+  it('同一 CN 同一批次的两个团期分别显示付款金额和状态', () => {
+    const data = {
+      orders: [
+        { id: 'm27', buyer: '小樱', activity: 'CP27', batchId: 'B1', count: 2 },
+        { id: 'm28', buyer: '小樱', activity: 'CP28', batchId: 'B1', count: 3 }
+      ],
+      batches: [{ id: 'B1', date: '2026-12-10' }],
+      payments: [
+        { batchId: 'B1', buyer: '小樱', scopeKey: 'CP27', intlFee: 12, status: '已交' },
+        { batchId: 'B1', buyer: '小樱', scopeKey: 'CP28', intlFee: 18, status: '待审核' }
+      ]
+    };
+    aoi.memberAuthPortal.renderFees(data, ['小樱']);
+    const rows = Array.from(doc.querySelectorAll('#memberFeeTbody tr'));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('CP27');
+    expect(rows[0].textContent).toContain('¥12.00');
+    expect(rows[0].textContent).toContain('已交');
+    expect(rows[1].textContent).toContain('CP28');
+    expect(rows[1].textContent).toContain('¥18.00');
+    expect(rows[1].textContent).toContain('待审核');
+  });
+
+  it('订单进度按当前订单团期读取付款状态', () => {
+    const payments = [
+      { batchId: 'B1', buyer: '小樱', scopeKey: 'CP27', status: '已交' },
+      { batchId: 'B1', buyer: '小樱', scopeKey: 'CP28', status: '待审核' }
+    ];
+    expect(aoi.memberAuthPortal._paymentStatus('B1', ['小樱'], payments, 'CP27')).toBe('已交');
+    expect(aoi.memberAuthPortal._paymentStatus('B1', ['小樱'], payments, 'CP28')).toBe('待审核');
   });
 });
