@@ -47,7 +47,7 @@ describe('付款记录按批次 + CN + 团期隔离', () => {
 });
 
 describe('015 数据库迁移包含自动绑定和付款团期隔离', () => {
-  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210190000_member_scope_auto_binding_015.sql'), 'utf8');
+  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210133328_member_scope_auto_binding_015.sql'), 'utf8');
   it('在管理员保存事务内为已有 CN 自动追加新团期绑定', () => {
     expect(sql).toMatch(/insert into public\.member_cn_bindings\(team_id, user_id, cn, scope_key\)/);
     expect(sql).toMatch(/cardinality\(v_users\) > 1/);
@@ -65,7 +65,7 @@ describe('015 数据库迁移包含自动绑定和付款团期隔离', () => {
 });
 
 describe('016 账号和团队审核状态保护', () => {
-  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210190500_member_scope_approval_guard_016.sql'), 'utf8');
+  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210133452_member_scope_approval_guard_016.sql'), 'utf8');
   it('自动绑定只为全局账号和团队资格均已批准的成员增加团期', () => {
     expect(sql).toMatch(/a\.status = 'approved'/);
     expect(sql).toMatch(/m\.status = 'approved'/);
@@ -77,7 +77,7 @@ describe('016 账号和团队审核状态保护', () => {
 });
 
 describe('017 全局账号状态与首次团队审核衔接', () => {
-  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210191000_member_account_first_approval_017.sql'), 'utf8');
+  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210133622_member_account_first_approval_017.sql'), 'utf8');
   it('首次批准任一团队时只把 pending 全局账号转为 approved', () => {
     expect(sql).toMatch(/if p_status = 'approved' then[\s\S]*status = 'approved'[\s\S]*status = 'pending'/);
   });
