@@ -784,13 +784,13 @@ textarea:focus {
 }
 #screen-auth .login-kaomoji svg {
   display: block;
-  width: max-content;
+  width: min(100%, 28rem);
   max-width: 100%;
   height: auto;
   margin: 0 auto;
   overflow: visible;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
-  font-size: 1.18px;
+  font-size: 1rem;
   font-weight: 400;
   fill: currentColor;
 }
