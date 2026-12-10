@@ -555,3 +555,100 @@ textarea:hover:not(:focus) {
     border-radius: .9rem;
   }
 }
+
+
+/* Novera · unified mist palette: signed-in workspace matches the login atmosphere */
+:root {
+  --canvas: #f7fafb;
+  --surface: rgba(255, 255, 255, .72);
+  --surface-card: rgba(235, 243, 246, .82);
+  --hairline: rgba(185, 204, 212, .48);
+  --text: #34434b;
+  --body: #53636b;
+  --muted: #788890;
+  --muted-soft: #9aa8ae;
+  --primary: #cf8274;
+  --primary-active: #b96e64;
+}
+body, body.bg-gray-100 {
+  color: var(--text);
+  background: #f7fafb;
+}
+#screen-app, #screen-member {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(211,232,239,.72) 0, transparent 34rem),
+    radial-gradient(ellipse at 88% 12%, rgba(247,221,213,.58) 0, transparent 33rem),
+    radial-gradient(ellipse at 55% 95%, rgba(225,231,246,.58) 0, transparent 38rem),
+    linear-gradient(145deg, #f8fbfc 0%, #f7f8fa 50%, #fbf8f7 100%);
+  background-attachment: fixed;
+}
+#screen-app > #sidebar {
+  background: rgba(255,255,255,.58);
+  border-color: rgba(255,255,255,.82);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  backdrop-filter: blur(28px) saturate(145%);
+}
+#screen-app > main > header {
+  background: rgba(255,255,255,.42);
+  border-color: rgba(255,255,255,.78);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+}
+#screen-app [class*="bg-white"],
+#screen-member [class*="bg-white"] {
+  background: rgba(255,255,255,.57) !important;
+  border-color: rgba(255,255,255,.88) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 10px 30px rgba(91,112,126,.055), inset 0 1px 0 rgba(255,255,255,.92);
+}
+#screen-app .data-table thead th {
+  background: rgba(232,241,245,.82) !important;
+  color: #53636b;
+}
+#screen-app .data-table tbody tr:nth-child(even) {
+  background: rgba(239,245,247,.48);
+}
+#screen-app [data-nav]:not(.nav-active) {
+  color: #66777f;
+}
+#screen-app [data-nav]:not(.nav-active):hover {
+  background: rgba(218,232,238,.58);
+  color: #40545e;
+}
+#screen-app .nav-active {
+  background: rgba(207,130,116,.88);
+  color: #fff;
+}
+#screen-app input:not([type="checkbox"]):not([type="radio"]),
+#screen-app select,
+#screen-app textarea,
+#screen-member input:not([type="checkbox"]):not([type="radio"]),
+#screen-member select,
+#screen-member textarea {
+  background: rgba(255,255,255,.62) !important;
+  border-color: rgba(174,190,197,.52);
+}
+#screen-app .btn-primary, #screen-member .btn-primary {
+  background: linear-gradient(115deg, #d99583, #c97969);
+  border: 1px solid rgba(255,255,255,.55);
+  color: white;
+  box-shadow: 0 7px 20px rgba(190,117,99,.16), inset 0 1px 0 rgba(255,255,255,.32);
+}
+#screen-app .btn-primary:hover, #screen-member .btn-primary:hover {
+  background: linear-gradient(115deg, #d99583, #c97969);
+  filter: brightness(1.04);
+}
+#screen-app h1, #screen-app h2, #screen-app h3,
+#screen-member h1, #screen-member h2, #screen-member h3 {
+  color: #34434b;
+}
+.admin-login-link {
+  color: #87969d;
+  text-decoration: none;
+  letter-spacing: .04em;
+}
+.admin-login-link:hover {
+  color: #bd796b;
+  text-decoration: underline;
+}
