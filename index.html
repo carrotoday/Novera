@@ -1509,24 +1509,39 @@
   <script src="js/reservoir.js"></script>
 
   <script>
-    // Keep the supplied kaomoji text intact, but place every glyph in a fixed-width cell.
+    // Render the supplied kaomoji on a fixed SVG character grid.
     document.querySelectorAll(".login-kaomoji").forEach((element) => {
-      const source = element.textContent.replace(/\r\n/g, "\n").replace(/\n$/, "");
-      const widePattern = /[\u1100-\u115F\u2329\u232A\u2E80-\u303E\u3040-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE6F\uFF01-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u;
-      element.replaceChildren();
-      source.split("\n").forEach((line) => {
-        const row = document.createElement("span");
-        row.className = "login-kaomoji-line";
-        Array.from(line).forEach((character) => {
-          const cell = document.createElement("span");
-          cell.className = widePattern.test(character)
-            ? "login-kaomoji-cell is-wide"
-            : "login-kaomoji-cell";
-          cell.textContent = character;
-          row.appendChild(cell);
+      const source = element.textContent.replace(/\\r\\n/g, "\\n").replace(/\\n$/, "");
+      const widePattern = /[\\u1100-\\u115F\\u2329\\u232A\\u2E80-\\u303E\\u3040-\\uA4CF\\uAC00-\\uD7A3\\uF900-\\uFAFF\\uFE10-\\uFE19\\uFE30-\\uFE6F\\uFF01-\\uFF60\\uFFE0-\\uFFE6\\u{20000}-\\u{3FFFD}]/u;
+      const rows = source.split("\\n").map((line) => {
+        let position = 0;
+        const characters = Array.from(line).map((character) => {
+          const width = widePattern.test(character) ? 2 : 1;
+          const item = { character, x: position + width / 2 };
+          position += width;
+          return item;
         });
-        element.appendChild(row);
+        return { characters, width: position };
       });
+      const totalWidth = Math.max(...rows.map((row) => row.width));
+      const lineHeight = 1.65;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", `0 0 ${totalWidth} ${rows.length * lineHeight}`);
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", element.getAttribute("aria-label") || "颜文字");
+      svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+      rows.forEach((row, rowIndex) => {
+        row.characters.forEach(({ character, x }) => {
+          if (character === " ") return;
+          const textNode = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          textNode.setAttribute("x", String(x));
+          textNode.setAttribute("y", String(rowIndex * lineHeight + 1.18));
+          textNode.setAttribute("text-anchor", "middle");
+          textNode.textContent = character;
+          svg.appendChild(textNode);
+        });
+      });
+      element.replaceChildren(svg);
     });
   </script>
 
