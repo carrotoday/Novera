@@ -27,7 +27,7 @@ begin
        review_note = left(coalesce(p_note,''),500)
    where user_id = p_user_id and status = 'pending';
  end if;
- perform public.admin_audit(v_admin,'member_account_review',jsonb_build_object('team_id',p_team_id,'user_id',p_user_id,'status',p_status));
+ perform public.admin_audit(v_admin::jsonb,'member_account_review',jsonb_build_object('team_id',p_team_id,'user_id',p_user_id,'status',p_status));
  return json_build_object('teamId',p_team_id,'userId',p_user_id,'status',p_status);
 end; $function$;
 commit;
