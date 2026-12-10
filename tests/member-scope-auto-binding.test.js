@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { aoi, win, doc } from './helpers/aoi.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
