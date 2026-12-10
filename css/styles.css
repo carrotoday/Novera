@@ -766,3 +766,22 @@ textarea:focus {
     padding: 0;
   }
 }
+
+
+/* Novera · approved two-cat kaomoji: preserve the exact monospace layout */
+#screen-auth .login-kaomoji {
+  display: inline-block;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  overflow: visible;
+  color: #789eae;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: clamp(.56rem, 2.65vw, .9rem);
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: pre;
+  tab-size: 2;
+}
