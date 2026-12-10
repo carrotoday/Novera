@@ -100,8 +100,8 @@ describe('B4 推送链路加固（文本守护）', () => {
     expect(pagesWorkflow).toMatch(/mkdir -p _site/);
     expect(pagesWorkflow).toMatch(/cp index\.html shop\.html _site\//);
     expect(pagesWorkflow).toMatch(/cp -R css js _site\//);
-    expect(pagesWorkflow).toMatch(/actions\/upload-pages-artifact@v3/);
-    expect(pagesWorkflow).toMatch(/actions\/deploy-pages@v4/);
+    expect(pagesWorkflow).toMatch(/actions\/upload-pages-artifact@v5/);
+    expect(pagesWorkflow).toMatch(/actions\/deploy-pages@v5/);
     expect(pagesWorkflow).not.toMatch(/netlify/i);
   });
 });
