@@ -88,7 +88,7 @@ describe('017 全局账号状态与首次团队审核衔接', () => {
 });
 
 describe('018 团队审核审计参数类型', () => {
-  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210133800_member_review_audit_cast_018.sql'), 'utf8');
+  const sql = readFileSync(resolve(__dirname, '../supabase/migrations/20261210140523_member_review_audit_cast_018.sql'), 'utf8');
   it('审核成功时将 admin session JSON 转为 jsonb 写入审计', () => {
     expect(sql).toContain('admin_audit(v_admin::jsonb');
   });
