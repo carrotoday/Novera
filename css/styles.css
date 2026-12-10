@@ -343,3 +343,135 @@ textarea:hover:not(:focus) {
 .data-table thead th {
   background: #f3efe7;
 }
+
+
+/* Novera · airy glass login surfaces */
+#screen-auth,
+#screen-admin-auth {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 14% 18%, rgba(211, 232, 239, .72) 0, rgba(211, 232, 239, 0) 38%),
+    radial-gradient(ellipse at 86% 24%, rgba(247, 221, 213, .68) 0, rgba(247, 221, 213, 0) 36%),
+    radial-gradient(ellipse at 58% 92%, rgba(225, 231, 246, .72) 0, rgba(225, 231, 246, 0) 42%),
+    linear-gradient(145deg, #f8fbfc 0%, #f7f7f8 48%, #fbf8f6 100%);
+}
+#screen-auth::before,
+#screen-admin-auth::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(72vw, 34rem);
+  aspect-ratio: 1;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.62), rgba(255,255,255,0) 68%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+#screen-auth > div,
+#screen-admin-auth > div {
+  position: relative;
+  z-index: 1;
+}
+#screen-auth > div > .text-center {
+  position: relative;
+  overflow: hidden;
+  padding: 3.1rem 2.4rem 2.65rem;
+  border: 1px solid rgba(255,255,255,.78);
+  border-radius: 1.65rem;
+  background: rgba(255,255,255,.42);
+  -webkit-backdrop-filter: blur(26px) saturate(135%);
+  backdrop-filter: blur(26px) saturate(135%);
+  box-shadow:
+    0 24px 70px rgba(93, 112, 128, .10),
+    inset 0 1px 0 rgba(255,255,255,.9);
+}
+#screen-auth > div > .text-center::before,
+#screen-admin-auth > div::before {
+  content: "";
+  position: absolute;
+  inset: 0 12% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.98), transparent);
+  pointer-events: none;
+}
+#screen-auth h1,
+#screen-admin-auth h1 {
+  color: #34434b;
+  font-family: var(--sans);
+  font-weight: 650;
+  letter-spacing: -.045em;
+}
+#screen-auth .text-gray-500,
+#screen-admin-auth .text-gray-500 {
+  color: #78858b;
+}
+#screen-auth > div > .text-center > div[aria-hidden="true"] span {
+  border: 1px solid rgba(255,255,255,.88);
+  background: rgba(255,255,255,.52);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(89, 111, 126, .09);
+}
+#screen-auth .btn-primary,
+#screen-admin-auth .btn-primary {
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: .9rem;
+  background: linear-gradient(115deg, #d98f79, #c97969);
+  box-shadow: 0 8px 22px rgba(190, 117, 99, .19), inset 0 1px 0 rgba(255,255,255,.3);
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+}
+#screen-auth .btn-primary:hover,
+#screen-admin-auth .btn-primary:hover {
+  background: linear-gradient(115deg, #d98f79, #c97969);
+  filter: brightness(1.035);
+  box-shadow: 0 11px 26px rgba(190, 117, 99, .24), inset 0 1px 0 rgba(255,255,255,.35);
+  transform: translateY(-1px);
+}
+#screen-auth > div > .text-center > p:last-child {
+  color: #9aa5a9;
+}
+#screen-auth > div > div:last-child {
+  padding-top: 1.5rem;
+}
+#screen-auth > div > div:last-child a,
+#screen-admin-auth a {
+  color: #87969d;
+  text-decoration: none;
+  transition: color .18s ease;
+}
+#screen-auth > div > div:last-child a:hover,
+#screen-admin-auth a:hover {
+  color: #bd796b;
+}
+#screen-admin-auth > div {
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 1.5rem;
+  background: rgba(255,255,255,.48);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow: 0 24px 70px rgba(93,112,128,.12), inset 0 1px 0 rgba(255,255,255,.95);
+}
+#screen-admin-auth input {
+  border-color: rgba(174, 190, 197, .48);
+  border-radius: .8rem;
+  background: rgba(255,255,255,.64);
+}
+#screen-admin-auth input::placeholder {
+  color: #a0aaae;
+}
+@media (max-width: 640px) {
+  #screen-auth > div > .text-center {
+    padding: 2.5rem 1.25rem 2rem;
+    border-radius: 1.35rem;
+  }
+  #screen-admin-auth > div {
+    padding: 1.5rem;
+    border-radius: 1.3rem;
+  }
+}
