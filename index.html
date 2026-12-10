@@ -29,7 +29,7 @@
   <script src="js/vendor/xlsx.full.min.js"></script>
   <script src="js/vendor/exceljs.min.js"></script>
   <script src="js/vendor/html2canvas.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=mist-20261210-4">
+  <link rel="stylesheet" href="css/styles.css?v=mist-cat-20261210-5">
 </head>
 <body class="bg-gray-100 text-gray-800">
 
@@ -37,13 +37,12 @@
   <section id="screen-auth" data-screen class="hidden min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md">
       <div class="text-center auth-content">
-        <div class="flex items-center justify-center gap-3 mb-5" aria-hidden="true">
-          <span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#f8eee5] text-2xl shadow-sm">🐰</span>
-          <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#f5eee8] text-3xl shadow-sm -translate-y-2">🐱</span>
-          <span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#f8f1df] text-2xl shadow-sm">🐻</span>
-        </div>
+        <pre class="login-kaomoji mb-7" aria-label="两只带着爱心的猫猫" aria-hidden="true">            へ    ♡   ╱|、
+      ૮  -   ՛ )      (`   -   7
+        /   ⁻  ៸|        |、⁻〵
+  乀(ˍ,       ）      じしˍ, ) ノ</pre>
         <h1 class="text-2xl md:text-3xl font-bold mb-3">欢迎来到 Novera</h1>
-        <p class="text-sm text-gray-500 mb-8">小动物们已经准备好啦，登录后查看你的订单与付款状态</p>
+        <p class="text-sm text-gray-500 mb-8">登录后查看你的订单与付款状态</p>
         <button type="button" onclick="Aoi.memberAuthUI.open()" class="w-full btn-primary font-bold py-4 rounded-lg text-base">团员登录 / 注册</button>
         <p class="mt-5 text-center text-xs"><a href="#" onclick="event.preventDefault(); Aoi.showScreen('screen-admin-auth');" class="admin-login-link">管理员登录</a></p>
       </div>
