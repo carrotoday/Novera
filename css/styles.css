@@ -1,16 +1,16 @@
 /* Aoi-system — Claude editorial 设计系统（暖奶油 canvas + 珊瑚 primary + 深海军蓝 surface） */
 
 :root {
-  --canvas: #faf9f5;
+  --canvas: #f7fafb;
   --surface: #ffffff;
-  --surface-card: #efe9de;
-  --hairline: #e6dfd8;
-  --text: #141413;      /* ink */
-  --body: #3d3d3a;
-  --muted: #6c6a64;
-  --muted-soft: #8e8b82;
-  --primary: #cc785c;         /* coral */
-  --primary-active: #a9583e;
+  --surface-card: #eaf1f4;
+  --hairline: #dce6ea;
+  --text: #34434b;
+  --body: #53636b;
+  --muted: #71828b;
+  --muted-soft: #91a1a9;
+  --primary: #789eae;
+  --primary-active: #5d8191;
   --success: #5db872;
   --warning: #d4a017;
   --error: #c64545;
@@ -651,4 +651,119 @@ body, body.bg-gray-100 {
 .admin-login-link:hover {
   color: #bd796b;
   text-decoration: underline;
+}
+
+
+/* Novera · mist blue palette and centered, frameless member login */
+:root {
+  --canvas: #f7fafb;
+  --surface-card: #eaf1f4;
+  --hairline: #dce6ea;
+  --text: #34434b;
+  --body: #53636b;
+  --muted: #71828b;
+  --muted-soft: #91a1a9;
+  --primary: #789eae;
+  --primary-active: #5d8191;
+}
+#screen-auth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100svh;
+}
+#screen-auth > div {
+  width: min(100%, 28rem);
+  margin: auto;
+}
+#screen-auth > div > .auth-content {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  overflow: visible;
+}
+#screen-auth > div > .auth-content::before {
+  content: none;
+}
+#screen-auth > div > .auth-content > p:last-child {
+  margin-top: 1.35rem;
+  padding: 0;
+}
+#screen-auth .admin-login-link {
+  color: #8499a3;
+  font-size: .78rem;
+  letter-spacing: .035em;
+  text-decoration: none;
+}
+#screen-auth .admin-login-link:hover {
+  color: #587f90;
+  text-decoration: underline;
+}
+.btn-primary,
+#screen-app .btn-primary,
+#screen-member .btn-primary {
+  background: linear-gradient(115deg, #8eafbc, #7298a9) !important;
+  border-color: rgba(255,255,255,.78);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(91,130,148,.17), inset 0 1px 0 rgba(255,255,255,.28);
+}
+.btn-primary:hover,
+#screen-app .btn-primary:hover,
+#screen-member .btn-primary:hover {
+  background: linear-gradient(115deg, #82a6b5, #668b9c) !important;
+}
+.btn-outline {
+  border-color: rgba(120,158,174,.48);
+  color: #668b9c;
+}
+.btn-outline:hover {
+  background: rgba(120,158,174,.09);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #86a9b8 !important;
+  box-shadow: 0 0 0 3px rgba(120,158,174,.17);
+}
+[data-nav].nav-active,
+#screen-app .nav-active {
+  background: #86a9b8 !important;
+  color: #fff !important;
+}
+[data-nav].nav-active:hover,
+#screen-app .nav-active:hover {
+  background: #7298a9 !important;
+}
+#screen-app .text-blue-500,
+#screen-app .text-blue-600,
+#screen-member .text-blue-500,
+#screen-member .text-blue-600 {
+  color: #668b9c !important;
+}
+#screen-app .bg-blue-50,
+#screen-member .bg-blue-50 {
+  background: rgba(231,240,244,.78) !important;
+}
+#screen-app .border-blue-200,
+#screen-member .border-blue-200 {
+  border-color: #d1e0e6 !important;
+}
+#screen-app .data-table thead th {
+  background: rgba(234,241,244,.92) !important;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4e0e5;
+  border-color: #f7fafb;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a9bec8;
+}
+@media (max-width: 640px) {
+  #screen-auth > div > .auth-content {
+    padding: 0;
+  }
 }
