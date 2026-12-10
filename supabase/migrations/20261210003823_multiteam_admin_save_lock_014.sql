@@ -76,7 +76,7 @@ begin
   returning updated_at into new_updated_at;
 
   perform public.admin_audit(
-    v_admin,
+    v_admin::jsonb,
     'save_team_data',
     jsonb_build_object(
       'team_id', p_team_id,
