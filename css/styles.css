@@ -766,34 +766,3 @@ textarea:focus {
     padding: 0;
   }
 }
-
-
-
-
-/* Fixed SVG grid: glyph widths cannot shift the following characters. */
-#screen-auth .login-kaomoji {
-  display: block;
-  width: 100%;
-  margin: 0 auto 1.75rem;
-  overflow: visible;
-  color: #789eae;
-  font-size: clamp(.95rem, 2.8vw, 1.15rem);
-  line-height: 1.65;
-  text-align: center;
-  white-space: pre;
-}
-#screen-auth .login-kaomoji svg {
-  display: block;
-  width: min(100%, 28rem);
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto;
-  overflow: visible;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
-  font-size: 1rem;
-  font-weight: 400;
-  fill: currentColor;
-}
-@media (max-width: 360px) {
-  #screen-auth .login-kaomoji { font-size: .88rem; }
-}
