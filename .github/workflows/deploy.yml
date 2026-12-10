@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, member-scope-auto-binding]
 
 permissions:
   contents: read
@@ -28,6 +28,7 @@ jobs:
         run: npm test
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     environment:
