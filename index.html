@@ -11,11 +11,11 @@
         extend: {
           colors: {
             gray: {
-              50: '#f5f0e8', 100: '#faf9f5', 200: '#e6dfd8', 300: '#e6dfd8',
-              400: '#8e8b82', 500: '#6c6a64', 600: '#3d3d3a', 700: '#252523',
-              800: '#181715', 900: '#141413'
+              50: '#f2f6f8', 100: '#f7fafb', 200: '#e1e9ed', 300: '#d3dfe4',
+              400: '#91a1a9', 500: '#71828b', 600: '#53636b', 700: '#3d4e57',
+              800: '#293a43', 900: '#1d2d36'
             },
-            blue: { 100: '#efe9de', 500: '#cc785c', 600: '#cc785c', 700: '#a9583e' },
+            blue: { 100: '#e7f0f4', 500: '#86a9b8', 600: '#7398a8', 700: '#5d8191' },
             green: { 600: '#5db872', 700: '#4aa161' },
             red: { 500: '#c64545', 600: '#b13a3a', 700: '#9e3232' },
             amber: { 500: '#d4a017', 600: '#b8860b' },
@@ -29,14 +29,14 @@
   <script src="js/vendor/xlsx.full.min.js"></script>
   <script src="js/vendor/exceljs.min.js"></script>
   <script src="js/vendor/html2canvas.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=glass-20261210-3">
+  <link rel="stylesheet" href="css/styles.css?v=mist-20261210-4">
 </head>
 <body class="bg-gray-100 text-gray-800">
 
   <!-- 登录 -->
   <section id="screen-auth" data-screen class="hidden min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md">
-      <div class="text-center px-6 py-10">
+      <div class="text-center auth-content">
         <div class="flex items-center justify-center gap-3 mb-5" aria-hidden="true">
           <span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#f8eee5] text-2xl shadow-sm">🐰</span>
           <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#f5eee8] text-3xl shadow-sm -translate-y-2">🐱</span>
@@ -45,9 +45,8 @@
         <h1 class="text-2xl md:text-3xl font-bold mb-3">欢迎来到 Novera</h1>
         <p class="text-sm text-gray-500 mb-8">小动物们已经准备好啦，登录后查看你的订单与付款状态</p>
         <button type="button" onclick="Aoi.memberAuthUI.open()" class="w-full btn-primary font-bold py-4 rounded-lg text-base">团员登录 / 注册</button>
-        <p class="text-xs text-gray-400 mt-4">首次使用请通过团长提供的邀请链接注册</p>
+        <p class="mt-5 text-center text-xs"><a href="#" onclick="event.preventDefault(); Aoi.showScreen('screen-admin-auth');" class="admin-login-link">管理员登录</a></p>
       </div>
-      <p class="mt-3 text-center text-xs"><a href="#" onclick="event.preventDefault(); Aoi.showScreen('screen-admin-auth');" class="admin-login-link">管理员登录</a></p>
     </div>
   </section>
 
