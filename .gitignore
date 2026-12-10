@@ -1,0 +1,17 @@
+node_modules/
+.claude/
+assessment-b-*.png
+*.output
+.impeccable/
+js/config.js
+.env
+.zcode/
+backups/
+supabase/.temp/
+demo/*.zip
+
+# 根目录散落的业务数据表格（不入库）
+/7.8汇总表*.xlsx
+
+# PCO 已存目录下线时的本地数据快照（v3.15.0，业务数据不入库）
+/archives/

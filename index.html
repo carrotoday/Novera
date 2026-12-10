@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novera — 团购管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gray: {
+              50: '#f5f0e8', 100: '#faf9f5', 200: '#e6dfd8', 300: '#e6dfd8',
+              400: '#8e8b82', 500: '#6c6a64', 600: '#3d3d3a', 700: '#252523',
+              800: '#181715', 900: '#141413'
+            },
+            blue: { 100: '#efe9de', 500: '#cc785c', 600: '#cc785c', 700: '#a9583e' },
+            green: { 600: '#5db872', 700: '#4aa161' },
+            red: { 500: '#c64545', 600: '#b13a3a', 700: '#9e3232' },
+            amber: { 500: '#d4a017', 600: '#b8860b' },
+            indigo: { 500: '#181715', 600: '#141413' }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="js/vendor/supabase.js"></script>
+  <script src="js/vendor/xlsx.full.min.js"></script>
+  <script src="js/vendor/exceljs.min.js"></script>
+  <script src="js/vendor/html2canvas.min.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+  <!-- 登录 -->
+  <section id="screen-auth" data-screen class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-lg border border-gray-200 p-6">
+      <h1 class="text-xl font-bold mb-1">Novera</h1>
+      <p class="text-sm text-gray-500 mb-5">谷圈团购管理系统 · 管理员登录</p>
+      <form onsubmit="Aoi.auth.login(); return false;" class="space-y-3">
+        <input id="loginUsername" type="text" placeholder="用户名" autocomplete="username" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+        <input id="loginPassword" type="password" placeholder="密码" autocomplete="current-password" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+        <button type="submit" class="w-full btn-primary font-bold py-2 rounded">登录</button>
+      </form>
+      <a class="block mt-3 text-center text-sm text-blue-500 hover:underline cursor-pointer" onclick="Aoi.memberAuthUI.open()">我是团员 → 账号登录 / 注册</a>
+    </div>
+  </section>
+
+  <!-- 初始化超管（仅部署后首次访问、管理员表为空时显示） -->
+  
+
+  <!-- 团员账号端（邀请注册 + 审核） -->
+  <section id="screen-member-account" data-screen class="hidden min-h-screen bg-gray-100 text-gray-800">
+    <div class="min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-lg border border-gray-200 p-6">
+        <h1 class="text-xl font-bold mb-1">团员账号中心</h1>
+        <p class="text-sm text-gray-500 mb-5">使用团长邀请链接注册。注册后需等待团长审核。</p>
+        <div id="memberAuthInviteNotice" class="hidden mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"></div>
+        <div class="flex gap-2 mb-4">
+          <button id="memberAuthTabLogin" type="button" onclick="Aoi.memberAuthUI.setMode('login')" class="flex-1 py-2 rounded border text-sm font-bold">登录</button>
+          <button id="memberAuthTabSignup" type="button" onclick="Aoi.memberAuthUI.setMode('signup')" class="flex-1 py-2 rounded border text-sm font-bold">注册</button>
+        </div>
+        <form id="memberAuthLoginForm" onsubmit="Aoi.memberAuthUI.login(); return false;" class="space-y-3">
+          <input id="memberAuthEmail" type="email" required autocomplete="email" placeholder="邮箱" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+          <input id="memberAuthPassword" type="password" required autocomplete="current-password" placeholder="密码（至少 10 位）" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+          <button type="submit" class="w-full btn-primary font-bold py-2 rounded">登录</button>
+        </form>
+        <form id="memberAuthSignupForm" onsubmit="Aoi.memberAuthUI.signup(); return false;" class="hidden space-y-3">
+          <input id="memberAuthSignupEmail" type="email" required autocomplete="email" placeholder="邮箱" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+          <input id="memberAuthSignupPassword" type="password" required minlength="10" autocomplete="new-password" placeholder="设置密码（至少 10 位）" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+          <input id="memberAuthSignupConfirm" type="password" required minlength="10" autocomplete="new-password" placeholder="再次输入密码" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+          <button type="submit" class="w-full btn-primary font-bold py-2 rounded">提交注册申请</button>
+        </form>
+        <div id="memberAuthMessage" class="hidden mt-4 rounded border p-3 text-sm" role="status" aria-live="polite"></div>
+        <div id="memberAuthStatus" class="hidden mt-4 rounded border border-gray-200 bg-gray-50 p-3 text-sm"></div>
+        <button id="memberAuthLogout" type="button" onclick="Aoi.memberAuthUI.logout()" class="hidden mt-3 w-full py-2 border border-gray-300 rounded text-sm">退出团员账号</button>
+        <a class="block mt-4 text-center text-sm text-blue-500 hover:underline cursor-pointer" onclick="Aoi.showScreen('screen-auth')">← 返回团长登录</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 团员端（账号登录；旧密钥入口停用） -->
+  <section id="screen-member" data-screen class="hidden min-h-screen bg-gray-100 text-gray-800">
+    <!-- 进入表单 -->
+    <div id="member-entry" class="min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-white rounded-lg border border-gray-200 p-6">
+        <h1 class="text-xl font-bold mb-1">团员中心</h1>
+        <p class="text-sm text-gray-500 mb-5">团员请使用邮箱账号登录。旧版团员密钥入口已停用。</p>
+        <button type="button" onclick="Aoi.memberAuthUI.open()" class="w-full btn-primary font-bold py-2 rounded">团员账号登录</button>
+        <a class="block mt-3 text-sm text-blue-500 hover:underline cursor-pointer" onclick="Aoi.showScreen('screen-auth')">← 团长 / 管理员登录</a>
+      </div>
+    </div>
+
+    <!-- 团员看板 -->
+    <div id="member-board" class="hidden max-w-3xl mx-auto p-4 md:p-6 space-y-4">
+      <header class="flex items-center justify-between">
+        <div>
+          <h2 id="memberTeamName" class="text-xl font-bold"></h2>
+          <p id="memberCnLabel" class="text-sm text-gray-500"></p>
+        </div>
+        <button onclick="Aoi.memberAuthPortal.logout()" class="text-sm text-red-500 hover:underline">退出</button>
+      </header>
+<div id="memberTeamPickerCard" class="hidden border border-blue-200 rounded-lg bg-blue-50 p-3">
+  <label for="memberTeamSelect" class="block text-sm font-bold mb-2">当前团队</label>
+  <select id="memberTeamSelect" class="w-full border rounded-lg p-2 bg-white text-sm"></select>
+  <p id="memberTeamStatus" class="text-xs text-gray-600 mt-2">请选择要进入的团队。</p>
+</div>
+      <div id="memberPortalReadOnlyNotice" class="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        账号版团员中心：订单和付款状态按账号绑定范围提供。付款凭证、确认收货、地址申请和换仓申请均由服务器核验；地址与换仓须经团长审核。
+      </div>
+
+      <div id="memberQqCard" class="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 class="font-bold mb-2">绑定 QQ（可选）</h3>
+        <p class="text-sm text-gray-500 mb-2">绑定后可用 QQ 号自助查询，并接收机器人联系提醒</p>
+        <div id="memberQqBox"></div>
+      </div>
+
+      <div class="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 class="font-bold mb-2">公告</h3>
+        <ul id="memberAnnounce"></ul>
+      </div>
+
+      <div id="memberWriteCard" class="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <div>
+          <h3 class="font-bold mb-1">我的自助操作</h3>
+          <p class="text-xs text-gray-500">提交和确认操作会由服务器核验账号、CN、团期及订单归属。</p>
+        </div>
+        <div>
+          <label for="memberWriteBinding" class="block text-sm font-medium mb-1">选择团期 / CN</label>
+          <select id="memberWriteBinding" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></select>
+        </div>
+        <div class="border-t pt-3">
+          <h4 class="font-semibold text-sm mb-2">提交国际费付款凭证</h4>
+          <label for="memberWriteBatch" class="block text-xs text-gray-500 mb-1">到货批次</label>
+          <select id="memberWriteBatch" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2"></select>
+          <input id="memberWriteReceipt" type="url" maxlength="2048" placeholder="付款凭证图片链接（http / https）" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+          <button id="memberWriteReceiptBtn" type="button" class="mt-2 px-4 py-2 btn-primary font-bold rounded text-sm">提交凭证</button>
+        </div>
+        <div class="border-t pt-3">
+          <h4 class="font-semibold text-sm mb-2">收件地址</h4>
+          <p class="text-xs text-gray-500 mb-2">地址提交后团长可在管理端查看；为避免旧数据按 CN 混用，如果此 CN 关联其他账号，系统会拒绝保存并提示联系团长。</p>
+          <textarea id="memberWriteAddress" rows="2" maxlength="1000" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="收件人、电话、详细地址"></textarea>
+          <button id="memberWriteAddressBtn" type="button" class="mt-2 px-4 py-2 btn-primary font-bold rounded text-sm">提交地址申请</button>
+          <p id="memberWriteStatus" class="text-xs text-gray-500 mt-2" aria-live="polite"></p>
+        </div>
+        <div class="border-t pt-3">
+          <h4 class="font-semibold text-sm mb-2">申请更换囤货地</h4>
+          <label for="memberTransferWarehouse" class="block text-xs text-gray-500 mb-1">目标囤货地</label>
+          <select id="memberTransferWarehouse" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></select>
+          <textarea id="memberAuthTransferReason" rows="2" maxlength="500" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mt-2" placeholder="申请理由（选填）"></textarea>
+          <button id="memberTransferRequestBtn" type="button" class="mt-2 px-4 py-2 btn-primary font-bold rounded text-sm">提交换仓申请</button>
+          <p id="memberTransferStatus" class="text-xs text-gray-500 mt-2" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-lg border border-gray-200 p-6">
+        <div class="flex items-center mb-2"><h3 class="font-bold">我的国际费</h3><button onclick="Aoi.exportImage(this)" data-table="memberFeeTable" data-name="我的国际费" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="memberFeeTable" data-name="我的国际费" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button></div>
+        <div class="overflow-x-auto">
+          <table id="memberFeeTable" class="w-full text-sm data-table responsive-cards">
+            <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+              <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">到货批次</th><th class="px-3 py-2 text-right">我的件数</th><th class="px-3 py-2 text-right">应付国际费</th>
+              <th class="px-3 py-2">状态</th><th class="px-3 py-2">操作</th>
+            </tr></thead>
+            <tbody id="memberFeeTbody"></tbody>
+          </table>
+        </div>
+        <p id="memberFeeStat" class="mt-2 text-sm text-gray-500"></p>
+      </div>
+
+      <div class="bg-white rounded-lg border border-gray-200 p-6">
+        <div class="flex items-center mb-2"><h3 class="font-bold">我的订单</h3><button onclick="Aoi.exportImage(this)" data-table="memberOrderTable" data-name="我的订单" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="memberOrderTable" data-name="我的订单" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button></div>
+        <div class="overflow-x-auto">
+          <table id="memberOrderTable" class="w-full text-sm data-table responsive-cards">
+            <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+              <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">活动</th><th class="px-3 py-2">制品</th>
+              <th class="px-3 py-2">参考</th>
+              <th class="px-3 py-2 text-right">单价</th><th class="px-3 py-2 text-right">数量</th>
+              <th class="px-3 py-2 text-right">小计</th><th class="px-3 py-2">到货批次</th>
+              <th class="px-3 py-2">进度</th><th class="px-3 py-2">快递单号</th><th class="px-3 py-2">收货</th>
+            </tr></thead>
+            <tbody id="memberOrderTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="memberAddressCard" class="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 class="font-bold mb-2">收件地址</h3>
+        <p class="text-sm text-gray-500 mb-3">填写你的收件地址用于发货。为保护隐私，提交后不可回看原文，只能再次修改。</p>
+        <p id="memberAddrStatus" class="text-sm text-gray-600 mb-2"></p>
+        <textarea id="memberAddr" rows="2" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="收件人、电话、详细地址"></textarea>
+        <button onclick="Aoi.member.saveAddress()" class="mt-3 px-5 py-2 btn-primary font-bold rounded">保存 / 更新地址</button>
+      </div>
+
+      <div id="memberTransferCard" class="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 class="font-bold mb-2">申请换囤货地</h3>
+        <p class="text-sm text-gray-500 mb-3">选择到货批次和目标囤货地，团长审核后按新囤货地发货</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <select id="memberTransferBatch" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+          <select id="transferTo" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+        </div>
+        <textarea id="memberTransferReason" rows="2" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mt-3" placeholder="理由（选填）"></textarea>
+        <button onclick="Aoi.member.submitTransfer()" class="mt-3 px-5 py-2 btn-primary font-bold rounded">提交申请</button>
+      </div>
+
+      <div id="memberCnChangeCard" class="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 class="font-bold mb-2">申请改圈名</h3>
+        <p class="text-sm text-gray-500 mb-3">更换圈名（CN），团长审核通过后你的订单/交费记录会自动迁移</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <input id="memberNewCn" type="text" placeholder="新圈名（CN）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+          <button onclick="Aoi.member.submitCnChange()" class="px-5 py-2 btn-primary font-bold rounded">提交申请</button>
+        </div>
+        <p id="memberCnChangeStatus" class="mt-2 text-sm text-gray-500"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 应用外壳 -->
+  <section id="screen-app" data-screen class="hidden min-h-screen flex">
+    <aside id="sidebar" class="w-60 bg-white border-r border-gray-200 p-5 flex flex-col shrink-0 fixed inset-y-0 left-0 z-50 -translate-x-full transition-transform duration-200 md:static md:translate-x-0">
+      <div class="mb-6 px-2 flex items-start justify-between">
+        <div>
+          <h1 class="font-serif text-xl font-bold leading-tight flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            Novera
+          </h1>
+          <p class="text-xs text-gray-500 mt-1">谷圈团购管理</p>
+        </div>
+        <button onclick="Aoi.toggleSidebar(false)" class="md:hidden text-gray-400 hover:text-gray-700 text-2xl leading-none" aria-label="关闭菜单">×</button>
+      </div>
+      <nav class="flex-1 overflow-y-auto space-y-6">
+        <div>
+          <p class="text-[11px] font-mono uppercase tracking-widest text-gray-400 mb-1.5 px-2">业务</p>
+          <div class="space-y-0.5">
+            <a data-nav="view-overview" onclick="Aoi.nav('view-overview')" class="block px-3 py-2 rounded-md text-sm font-medium cursor-pointer nav-active">总览</a>
+            <a data-nav="view-entry" onclick="Aoi.nav('view-entry')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">信息录入</a>
+            <a data-nav="view-orders" onclick="Aoi.nav('view-orders')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">订单管理</a>
+            <a data-nav="view-batches" onclick="Aoi.nav('view-batches')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">国际批次</a>
+            <a data-nav="view-intl" onclick="Aoi.nav('view-intl')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">国际计算</a>
+            <a data-nav="view-approval" onclick="Aoi.nav('view-approval')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">事务审批</a>
+            <a data-nav="view-ship" onclick="Aoi.nav('view-ship')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">发货管理</a>
+            <a data-nav="view-notify" onclick="Aoi.nav('view-notify')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">通知公告</a>
+            <a data-nav="view-tickets" onclick="Aoi.nav('view-tickets')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">QQ 工单</a>
+          </div>
+        </div>
+        <div>
+          <p class="text-[11px] font-mono uppercase tracking-widest text-gray-400 mb-1.5 px-2">基础数据</p>
+          <div class="space-y-0.5">
+            <a data-nav="view-activities" onclick="Aoi.nav('view-activities')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">活动管理</a>
+            <a data-nav="view-buyers" onclick="Aoi.nav('view-buyers')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">买家管理</a>
+            <a data-nav="view-types" onclick="Aoi.nav('view-types')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">类型管理</a>
+            <a data-nav="view-warehouse" onclick="Aoi.nav('view-warehouse')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">囤货地管理</a>
+          </div>
+        </div>
+        <div>
+          <p class="text-[11px] font-mono uppercase tracking-widest text-gray-400 mb-1.5 px-2">工具</p>
+          <div class="space-y-0.5">
+            <a data-nav="view-calc" onclick="Aoi.nav('view-calc')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">计算器</a>
+            <a data-nav="view-limits" onclick="Aoi.nav('view-limits')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">限购计划</a>
+            <a data-nav="view-reservoir" onclick="Aoi.nav('view-reservoir')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">蓄水池</a>
+            <a data-nav="view-catalog" onclick="Aoi.nav('view-catalog');Aoi.catalog.renderAll()" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">PCO 目录导入</a>
+          </div>
+        </div>
+        <div>
+          <p class="text-[11px] font-mono uppercase tracking-widest text-gray-400 mb-1.5 px-2">账户</p>
+          <div class="space-y-0.5">
+            <a data-nav="view-settings" onclick="Aoi.nav('view-settings')" class="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100">账号与设置</a>
+          </div>
+        </div>
+      </nav>
+    </aside>
+    <div id="sidebarBackdrop" class="fixed inset-0 z-40 bg-black bg-opacity-40 hidden md:hidden" onclick="Aoi.toggleSidebar(false)"></div>
+    <main class="flex-1 p-6">
+      <header class="flex items-center justify-between mb-8">
+        <div class="flex items-center gap-3">
+          <button onclick="Aoi.toggleSidebar()" class="md:hidden text-gray-600 hover:text-gray-900" aria-label="菜单">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
+          <div>
+            <h2 class="font-serif text-2xl font-bold">Novera</h2>
+            <p id="myRole" class="text-sm text-gray-500 mt-0.5"></p>
+          </div>
+        </div>
+        <button onclick="Aoi.auth.logout()" class="text-sm text-gray-500 hover:text-gray-700 hover:underline shrink-0">退出登录</button>
+      </header>
+
+      <!-- 总览 -->
+      <div id="view-overview" data-view class="grid gap-4">
+        <div class="mb-2">
+          <h2 class="font-serif text-2xl font-bold">总览</h2>
+          <p class="text-sm text-gray-500 mt-1">登录后待办一览，点击卡片直达对应功能</p>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <button onclick="Aoi.nav('view-approval')" class="aoi-card-hover bg-white border border-gray-200 rounded-lg p-6 text-left cursor-pointer">
+            <p class="text-xs text-gray-500 mb-2">待审核交费</p>
+            <p id="ovPending" class="font-serif text-4xl font-bold">0</p>
+          </button>
+          <button onclick="Aoi.nav('view-approval')" class="aoi-card-hover bg-white border border-gray-200 rounded-lg p-6 text-left cursor-pointer">
+            <p class="text-xs text-gray-500 mb-2">待催缴</p>
+            <p id="ovUnpaid" class="font-serif text-4xl font-bold">0</p>
+          </button>
+          <button onclick="Aoi.nav('view-ship')" class="aoi-card-hover bg-white border border-gray-200 rounded-lg p-6 text-left cursor-pointer">
+            <p class="text-xs text-gray-500 mb-2">待发货</p>
+            <p id="ovToShip" class="font-serif text-4xl font-bold">0</p>
+          </button>
+          <button onclick="Aoi.nav('view-orders')" class="aoi-card-hover bg-white border border-gray-200 rounded-lg p-6 text-left cursor-pointer">
+            <p class="text-xs text-gray-500 mb-2">未到货</p>
+            <p id="ovToArrive" class="font-serif text-4xl font-bold">0</p>
+          </button>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">开设 IP 一览</h3>
+          <p class="text-sm text-gray-500 mb-3">点击 IP 查看其开设的活动</p>
+          <div id="ovIpList" class="flex flex-wrap gap-2"></div>
+          <div id="ovIpActivities" class="mt-3"></div>
+        </div>
+
+        <!-- 团期复盘（v3.5.0 F6 引入；v3.7.0 S6 自独立 tab 并入总览） -->
+        <div id="ovStats" class="mt-2 grid gap-4">
+          <div class="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 class="font-bold mb-2">团期复盘</h3>
+            <p class="text-sm text-gray-500 mb-3">按团期复盘订单、金额、币种、买家、交费回收与发货时效（只读统计，不修改数据）</p>
+            <div class="flex flex-wrap items-center gap-3">
+              <select id="statsTermSel" onchange="Aoi.stats.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+              <select id="statsIpSel" onchange="Aoi.stats.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+            </div>
+            <p class="mt-2 text-xs text-gray-400">口径：货款维度（活动 / IP / 买家 / 币种）按「活动购买时间」归月并受 IP 筛选；交费回收与发货时效按「到货批次日期」归月、不受 IP 筛选。外币金额优先取已生成的人民币价，缺失时按当前计算器汇率估算（KPI 会标注）。发货时效仅统计已发且有发货时间戳的订单（v3.5.0 起在发货管理标记已发时记录）。</p>
+          </div>
+
+          <div id="statsKpis" class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+
+          <div class="bg-white rounded-lg border border-gray-200 p-6">
+            <div class="flex items-center mb-2"><h3 class="font-bold">按活动聚合</h3><button onclick="Aoi.exportImage(this)" data-table="statsActTable" data-name="复盘-按活动聚合" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="statsActTable" data-name="复盘-按活动聚合" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button></div>
+            <div class="overflow-x-auto">
+              <table id="statsActTable" class="w-full text-sm data-table">
+                <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                  <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">活动</th><th class="px-3 py-2">IP</th>
+                  <th class="px-3 py-2">进度</th><th class="px-3 py-2 text-right">订单数</th><th class="px-3 py-2 text-right">件数</th>
+                  <th class="px-3 py-2 text-right">折合金额(¥)</th><th class="px-3 py-2">币种</th><th class="px-3 py-2 text-right">到货比例</th>
+                </tr></thead>
+                <tbody id="statsActTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="bg-white rounded-lg border border-gray-200 p-6">
+              <h3 class="font-bold mb-2">IP 排行</h3>
+              <div id="statsIpSw" class="flex flex-wrap gap-2 mb-3"></div>
+              <div id="statsIpBars"></div>
+            </div>
+            <div class="bg-white rounded-lg border border-gray-200 p-6">
+              <h3 class="font-bold mb-2">买家排行（Top 10）</h3>
+              <div id="statsBuyerSw" class="flex flex-wrap gap-2 mb-3"></div>
+              <div id="statsBuyerBars"></div>
+            </div>
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="bg-white rounded-lg border border-gray-200 p-6">
+              <h3 class="font-bold mb-2">币种分布</h3>
+              <div id="statsCurBars"></div>
+            </div>
+            <div class="bg-white rounded-lg border border-gray-200 p-6">
+              <h3 class="font-bold mb-2">交费回收（金额口径 · 按到货批次）</h3>
+              <div id="statsPayBars"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg border border-gray-200 p-6">
+            <div class="flex items-center mb-2"><h3 class="font-bold">发货时效（到货 → 发货）</h3><button onclick="Aoi.exportImage(this)" data-table="statsAgingTable" data-name="复盘-发货时效" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="statsAgingTable" data-name="复盘-发货时效" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button></div>
+            <div class="overflow-x-auto">
+              <table id="statsAgingTable" class="w-full text-sm data-table">
+                <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                  <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">到货批次</th>
+                  <th class="px-3 py-2 text-right">订单数</th><th class="px-3 py-2 text-right">已发数</th>
+                  <th class="px-3 py-2 text-right">平均时效(天)</th>
+                </tr></thead>
+                <tbody id="statsAgingTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 账号与设置 -->
+      <!-- PCO 商品目录（v3.7.0 F9） -->
+      <div id="view-catalog" data-view class="hidden grid gap-4 max-w-5xl">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">PCO 商品目录</h3>
+          <p class="text-sm text-gray-500 mb-3">宝可梦中心 online 商品目录：粘贴解析 → 词典翻译草稿 → 人工校对 → 推入活动商品（<a href="https://www.pokemoncenter-online.com/" target="_blank" rel="noopener" class="text-blue-600 hover:underline">pokemoncenter-online.com</a>）。导出到小程序已移至「活动管理 → 展开活动」。</p>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">粘贴导入</h3>
+          <p class="text-sm text-gray-500 mb-2">① 一次性导入（v3.15.0）：点「复制翻译提示词」，把 PCO 页面整页复制的内容连同提示词一起发给 ChatGPT，回复的表格直接粘贴到下方解析——中文名/类型/链接一次到位（ChatGPT 输入框通常会剥离图片地址，「图片链接」列常为空）。② 两步导入补图（图片不丢）：先整页复制 PCO 页面直接粘贴解析（自动带出商品图/链接/价格/限购），再粘贴 AI 表格——系统按「日文原名」逐行合并，图片保留，两步先后顺序可互换。</p>
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <button onclick="Aoi.catalog.copyPrompt()" class="px-4 py-2 bg-gray-800 text-white rounded text-sm hover:bg-gray-700">复制翻译提示词</button>
+            <details class="min-w-0 flex-1">
+              <summary class="text-xs text-gray-400 cursor-pointer select-none">查看提示词全文</summary>
+              <pre id="catAiPrompt" class="mt-2 p-3 bg-gray-50 border border-gray-200 rounded text-xs whitespace-pre-wrap max-h-72 overflow-y-auto"></pre>
+            </details>
+          </div>
+          <textarea id="catPaste" onpaste="Aoi.catalog.onPaste(event)" class="w-full h-28 border border-gray-300 rounded p-3 text-sm" placeholder="粘贴 ChatGPT 回复的表格，或 PCO 页面整页复制的内容…"></textarea>
+          <button onclick="Aoi.catalog.importPaste()" class="mt-2 px-4 py-2 bg-gray-800 text-white rounded text-sm hover:bg-gray-700">解析粘贴内容</button>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <h3 class="font-bold">校对工作台</h3>
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+              <select id="catPushActivity" class="border border-gray-300 rounded px-2 py-1.5 text-sm"></select>
+              <input id="catNewActivity" class="border border-gray-300 rounded px-2 py-1.5 text-sm w-36" placeholder="或输入新活动名">
+              <button onclick="Aoi.catalog.pushSelected()" class="px-3 py-1.5 btn-primary rounded text-sm">推入活动商品</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-center w-8">选</th><th class="px-2 py-2 w-12">图</th><th class="px-3 py-2">日文名</th>
+                <th class="px-3 py-2">中文名（必填）</th><th class="px-3 py-2">类型</th><th class="px-3 py-2 text-right">日元价</th>
+                <th class="px-3 py-2">人民币价</th><th class="px-3 py-2 w-16">限购</th><th class="px-3 py-2">発売日</th>
+                <th class="px-3 py-2">链接</th><th class="px-2 py-2 text-center w-10">操作</th>
+              </tr></thead>
+              <tbody id="catDraftTbody"></tbody>
+            </table>
+          </div>
+          <p class="mt-2 text-xs text-gray-400">人民币价默认不生成——推入后可在「活动管理 → 展开活动 → 生成人民币价」按可临时调整的公式统一生成；此处人工填写的价格优先；未识别的日文片段以红色标出，请人工补全。草稿仅本次会话有效，请及时推入活动商品。</p>
+        </div>
+      </div>
+
+      <div id="view-settings" data-view class="hidden grid gap-4 max-w-3xl">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">团队信息</h3>
+
+    <div id="adminTeamPickerBox" class="hidden mb-5 p-4 rounded-lg border border-blue-200 bg-blue-50">
+      <label for="adminTeamSelect" class="block text-sm font-semibold mb-2">当前管理团队</label>
+      <select id="adminTeamSelect" onchange="Aoi.selectAdminTeam(this.value)"
+        class="w-full border border-gray-300 rounded-lg px-3 py-2 bg-white">
+      </select>
+      <p class="text-xs text-gray-500 mt-2">切换团队后，页面将加载该团队独立的数据。</p>
+
+      <div class="border-t border-blue-200 mt-4 pt-4">
+        <label for="adminNewTeamName" class="block text-sm font-semibold mb-2">创建新团队</label>
+        <div class="flex flex-wrap gap-2">
+          <input id="adminNewTeamName" type="text" maxlength="80"
+            placeholder="输入新团队名称"
+            class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 bg-white">
+          <button id="adminCreateTeamButton" type="button"
+            onclick="Aoi.createAdminTeam()"
+            class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+            创建团队
+          </button>
+        </div>
+      </div>
+    </div>
+          <p class="text-sm text-gray-600 mb-3">团队名：<span id="teamName" class="font-semibold"></span></p>
+          <div id="teamRenameBox" class="flex gap-2">
+            <input id="teamRenameInput" type="text" placeholder="新团名" class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm">
+            <button onclick="Aoi.onRenameTeam()" class="px-4 py-2 btn-primary text-sm font-bold rounded">改名</button>
+          </div>
+        </div>
+
+        <div id="adminMgmtSection" class="bg-white rounded-lg border border-gray-200 p-6 hidden">
+          <h3 class="font-bold mb-2">管理员账号</h3>
+          <p class="text-sm text-gray-500 mb-3">仅超级管理员可见。为其他团队管理人员创建独立的用户名/密码；重置密码会使该账号立即下线</p>
+          <ul id="adminMgmtList" class="mb-3"></ul>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <input id="amUsername" type="text" placeholder="用户名（至少 2 字符）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="amPassword" type="password" placeholder="密码（至少 6 位）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <select id="amRole" class="border border-gray-300 rounded px-3 py-2 text-sm">
+              <option value="admin">管理员</option>
+              <option value="super">超级管理员</option>
+            </select>
+            <button onclick="Aoi.adminMgmt.add()" class="px-4 py-2 btn-primary text-sm font-bold rounded">添加</button>
+          </div>
+        </div>
+
+        <div id="memberAccountMgmtSection" class="bg-white rounded-lg border border-gray-200 p-6 hidden">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <h3 class="font-bold">团员账号与邀请管理</h3>
+            <button onclick="Aoi.memberAccountAdmin.render()" class="ml-auto px-3 py-1.5 border border-gray-300 rounded text-xs">刷新名单</button>
+          </div>
+          <p class="text-sm text-gray-500 mb-4">为指定团期和 CN 生成一次性邀请。团员注册后进入待审核状态，通过审核后才可使用账号。</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2 items-end">
+            <label class="text-xs text-gray-500">团员 CN<input id="memberInviteCn" maxlength="64" placeholder="例如：秋槲" class="mt-1 w-full border border-gray-300 rounded px-3 py-2 text-sm"></label>
+            <label class="text-xs text-gray-500">团期名称（需与订单活动名称一致）<input id="memberInviteScope" maxlength="120" placeholder="例如：2026-12 瑞希团" class="mt-1 w-full border border-gray-300 rounded px-3 py-2 text-sm"></label>
+            <label class="text-xs text-gray-500">有效期<select id="memberInviteHours" class="mt-1 w-full border border-gray-300 rounded px-3 py-2 text-sm"><option value="24">24 小时</option><option value="72" selected>72 小时</option><option value="168">7 天</option><option value="720">30 天</option></select></label>
+          </div>
+          <button onclick="Aoi.memberAccountAdmin.createInvite()" class="mt-3 px-4 py-2 btn-primary rounded text-sm font-bold">生成邀请链接</button>
+          <div id="memberInviteResult" class="hidden mt-3 rounded border border-green-200 bg-green-50 p-3 text-sm"></div>
+          <h4 class="font-bold text-sm mt-6 mb-2">团员账号名单</h4>
+          <ul id="memberAccountList" class="space-y-2"><li class="text-sm text-gray-400">点击刷新名单加载</li></ul>
+          <div class="border-t mt-5 pt-4">
+            <div class="flex items-center gap-2 mb-2"><h4 class="font-bold text-sm">团员地址 / 换仓申请</h4><button onclick="Aoi.memberRequestAdmin.render()" class="ml-auto px-3 py-1.5 border rounded text-xs">刷新申请</button></div>
+            <ul id="memberRequestList" class="space-y-2"><li class="text-sm text-gray-400">点击刷新申请加载</li></ul>
+          </div>
+        </div>
+
+
+        <div id="backupSection" class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">数据备份与恢复</h3>
+          <p class="text-sm text-gray-500 mb-3">每次保存数据时服务端自动存档旧版本（保留近 30 天 / 最多 100 份）；也可下载备份文件到本地，或从备份文件 / 历史快照恢复</p>
+          <p id="backupReminder" class="text-xs text-amber-600 mb-3"></p>
+          <div class="flex flex-wrap gap-3 mb-3">
+            <button onclick="Aoi.backup.download()" class="px-4 py-2 btn-primary text-sm font-bold rounded">下载全量备份（JSON）</button>
+            <button onclick="document.getElementById('backupImportFile').click()" class="px-4 py-2 bg-white border border-gray-300 text-sm font-bold rounded hover:bg-gray-50">从备份文件恢复…</button>
+            <input id="backupImportFile" type="file" accept=".json,application/json" class="hidden" onchange="Aoi.backup.onImportFile(event)">
+          </div>
+          <p class="text-xs text-gray-500 mb-1">服务端历史快照（新→旧，「恢复此版」回滚到该时刻）：</p>
+          <ul id="backupHistoryList"></ul>
+        </div>
+
+        <!-- 审计记录（v3.12.0 B3，仅 super 可见；renderSettings 控制显隐） -->
+        <div id="auditSection" class="bg-white rounded-lg border border-gray-200 p-6 hidden">
+          <h3 class="font-bold mb-2">审计记录</h3>
+          <p class="text-sm text-gray-500 mb-3">管理员关键操作留痕（登录 / 保存 / 账号变更 / 密钥重生成等，保留 90 天），回答「谁在什么时候改了什么」</p>
+          <div class="flex items-center gap-3 mb-2">
+            <button onclick="Aoi.auditMgmt.render()" class="px-3 py-1.5 bg-white border border-gray-300 text-xs font-bold rounded hover:bg-gray-50">刷新</button>
+            <button onclick="Aoi.auditMgmt.clear()" class="px-3 py-1.5 bg-white border border-gray-300 text-xs font-bold rounded hover:bg-gray-50">清理 90 天前记录</button>
+          </div>
+          <ul id="auditList"></ul>
+        </div>
+
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">图床设置</h3>
+          <p class="text-sm text-gray-500 mb-3">图片上传到可配置图床（默认免费图床，支持 Chevereto / Lsky Pro / 通用格式）</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div><label class="block text-xs text-gray-500 mb-1">API 地址</label><input id="imgApi" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">文件字段名</label><input id="imgField" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">Token（选填）</label><input id="imgToken" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">Token 位置</label><select id="imgTokenIn" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"><option value="url">URL 参数</option><option value="header">请求头</option></select></div>
+            <div class="md:col-span-2"><label class="block text-xs text-gray-500 mb-1">响应 URL 路径（选填，如 data.links.url）</label><input id="imgRespPath" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+          </div>
+          <button onclick="Aoi.img.saveSettings()" class="mt-3 px-5 py-2 btn-primary text-sm font-bold rounded">保存设置</button>
+        </div>
+
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">QQ 机器人</h3>
+          <p class="text-sm text-gray-500 mb-3">经服务端 relay 推送催缴/发货通知到 QQ（relay 地址 + 群号；token 只在服务端，不下发前端）<span class="text-red-500">线上站必须填 https:// 的 relay 地址，http 会被浏览器拦截</span></p>
+          <label class="flex items-center gap-2 mb-3">
+            <input id="botEnabled" type="checkbox" class="rounded">
+            <span class="text-sm">启用机器人推送</span>
+          </label>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div><label class="block text-xs text-gray-500 mb-1">relay 地址（必须 https）</label><input id="botRelay" type="text" placeholder="https://relay.example.com" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">群号（群发兜底）</label><input id="botGroupId" type="text" placeholder="群号" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">管理员转发 QQ（排发表 xlsx 私发目标）</label><input id="botAdminQq" type="text" placeholder="管理员 QQ 号" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">缴费二维码（催缴私聊附带；换图保存后下次催缴自动生效）</label>
+              <div class="flex gap-2">
+                <input id="botQrUrl" type="text" data-img-paste placeholder="二维码图片 URL（上传/粘贴后自动填充，也可手填）" class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm">
+                <button type="button" onclick="Aoi.img.openPicker('botQrUrl')" class="px-3 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300 whitespace-nowrap">图片…</button>
+              </div>
+            </div>
+          </div>
+          <button onclick="Aoi.bot.saveSettings()" class="mt-3 px-5 py-2 btn-primary text-sm font-bold rounded">保存设置</button>
+        </div>
+
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">AI 语义判断（TypeSafe）</h3>
+          <p class="text-sm text-gray-500 mb-3">目录导入的译名/类型建议、AI 表格行对齐与无表头列识别（v3.18.0）。判断全部在服务端进行（密钥不下发前端），AI 只给「建议 + 置信度」，采纳永远由你点击确认；关闭或服务不可用时一切回落现状行为。</p>
+          <label class="flex items-center gap-2 mb-1">
+            <input id="tsEnabled" type="checkbox" class="rounded">
+            <span class="text-sm">启用 AI 语义判断</span>
+          </label>
+          <button onclick="Aoi.typesafe.saveSettings()" class="mt-3 px-5 py-2 btn-primary text-sm font-bold rounded">保存设置</button>
+        </div>
+
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">修改我的密码</h3>
+          <div class="flex gap-3">
+            <input id="newPassword" type="password" placeholder="新密码（至少6位）" class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm">
+            <button onclick="Aoi.auth.changePassword()" class="px-4 py-2 btn-primary text-sm font-bold rounded">保存</button>
+          </div>
+        </div>
+
+        <!-- 关于（v3.24.0）：点开查看项目作者 / 项目地址 / 当前版本更新日志；数据源 js/core.js Aoi.ABOUT -->
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <button id="aboutToggleBtn" onclick="Aoi.about.toggle()" aria-expanded="false" class="w-full flex items-center justify-between text-left select-none">
+            <h3 class="font-bold">关于</h3>
+            <span id="aboutChevron" class="text-gray-400 text-sm transition-transform">▾</span>
+          </button>
+          <div id="aboutBody" class="hidden mt-3 text-sm">
+            <div class="flex gap-2 mb-1.5"><span class="text-gray-400 shrink-0">当前版本</span><span id="aboutVersion" class="font-semibold"></span></div>
+            <div class="flex gap-2 mb-1.5"><span class="text-gray-400 shrink-0">项目地址</span>
+              <span class="min-w-0"><a id="aboutRepoLink" href="#" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all"></a>
+              <span class="text-gray-300 mx-1">·</span><a id="aboutSiteLink" href="#" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all">线上站</a></span>
+            </div>
+            <div class="flex gap-2 mb-1.5"><span class="text-gray-400 shrink-0">项目作者</span>
+              <span>当前维护者 <b>郑 (zhengdaode)</b>；业务概念沿用原作者 <b>秋洛 (QiuLuo)</b>（CC BY-NC-SA 4.0）· <a id="aboutOrigLink" href="#" target="_blank" rel="noopener" class="text-blue-600 hover:underline">原项目</a>（代码与数据模型全量重写）</span>
+            </div>
+            <div class="flex gap-2 mb-1"><span class="text-gray-400 shrink-0">更新日志</span>
+              <span class="min-w-0"><ul id="aboutLog" class="list-disc list-inside text-gray-600 text-xs leading-relaxed"></ul>
+              <a id="aboutChangelogLink" href="#" target="_blank" rel="noopener" class="text-blue-600 hover:underline text-xs">查看完整更新日志（CHANGELOG.md）→</a></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 信息录入 -->
+      <div id="view-entry" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">Excel 导入</h3>
+          <p class="text-sm text-gray-500 mb-3">支持排谷表 / 拼谷表 / 闲鱼（.xlsx / .xls）、本站「下载表格」导出的 .xlsx / .csv，以及排谷表 / 汇总表的分享直链，自动识别表格结构</p>
+          <input type="file" accept=".xlsx,.xls,.csv" onchange="Aoi.orders.importFile(this.files[0]); this.value='';" class="block w-full text-sm text-gray-600 border border-gray-300 rounded px-3 py-2 mb-3">
+          <div class="flex gap-3">
+            <input id="importUrl" type="url" placeholder="或粘贴表格直链（如 https://static.zwlhome.com/appMedia/….xlsx）" class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm">
+            <button onclick="Aoi.orders.importFromUrl()" class="px-4 py-2 btn-primary text-sm font-bold rounded whitespace-nowrap">从链接导入</button>
+          </div>
+          <p class="text-xs text-gray-400 mt-2">直链由本站服务端代理拉取（规避浏览器跨域限制）；代理不可用时自动尝试直连，仍失败请点开链接下载文件后从上方选择文件导入。</p>
+        </div>
+
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-3">手动录入订单</h3>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <input id="oIp" list="ipOptions" placeholder="所属 IP（作品，如 宝可梦）" onchange="Aoi.orders.onIpChange('oIp')" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="oActivity" list="oActivityOptions" placeholder="搜索或输入活动（先选 IP）" oninput="Aoi.orders.onActivityInput()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <div class="relative">
+              <input id="oType" placeholder="制品类型" readonly onclick="Aoi.orders.toggleTypePanel('oType')" class="w-full border border-gray-300 rounded px-3 py-2 text-sm cursor-pointer bg-white">
+              <div id="oTypePanel" class="hidden absolute left-0 top-full mt-1 z-40 bg-white border border-gray-200 rounded shadow-lg w-72">
+                <div class="flex items-center gap-2 p-2 border-b border-gray-100">
+                  <input id="oTypeSearch" type="text" placeholder="搜索类型…" oninput="Aoi.orders.filterTypePanel('oType')" class="flex-1 border border-gray-200 rounded px-2 py-1 text-sm">
+                  <button onclick="Aoi.orders.closeTypePanel('oType')" class="text-gray-400 hover:text-gray-600 text-xl leading-none px-1">×</button>
+                </div>
+                <div class="flex items-center gap-1 p-2 border-b border-gray-100">
+                  <input id="oTypeNewName" type="text" placeholder="快捷新建类型" class="flex-1 border border-gray-200 rounded px-2 py-1 text-sm">
+                  <select id="oTypeNewRoute" class="border border-gray-200 rounded px-1 py-1 text-xs"></select>
+                  <button onclick="Aoi.orders.quickAddType('oType')" class="px-2 py-1 btn-primary text-xs rounded">新建</button>
+                </div>
+                <div id="oTypeList" class="max-h-64 overflow-y-auto p-2"></div>
+              </div>
+            </div>
+            <input id="oModel" list="oModelOptions" placeholder="型号（可下拉选已登记商品）" oninput="Aoi.orders.onModelInput()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <select id="oCurrency" onchange="Aoi.orders.onEntryCurrencyChange()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+              <option value="cny">人民币</option>
+              <option value="jpy">日元</option>
+              <option value="krw">韩元</option>
+            </select>
+            <input id="oPrice" type="number" step="0.01" placeholder="价格（人民币）" oninput="Aoi.orders.previewEntry()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="oCount" type="number" step="1" placeholder="数量" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <textarea id="oBuyer" rows="2" placeholder="购买者（每行一个用户，可批量导入）" class="border border-gray-300 rounded px-3 py-2 text-sm md:col-span-2"></textarea>
+          </div>
+          <div id="oPriceModes" class="hidden mt-2 flex flex-wrap items-center gap-4 text-sm">
+            <label class="flex items-center gap-1"><input type="radio" name="oPriceMode" value="direct" onchange="Aoi.orders.onEntryModeChange()"> 直接输入外币价（人民币留空）</label>
+            <label class="flex items-center gap-1"><input type="radio" name="oPriceMode" value="calc" checked onchange="Aoi.orders.onEntryModeChange()"> 计算器计算</label>
+            <span id="oPriceRmbWrap" class="flex items-center gap-2">人民币价格 <input id="oPriceRmb" type="number" step="0.01" oninput="Aoi.orders.previewEntry()" class="w-28 border border-gray-300 rounded px-2 py-1 text-sm"></span>
+          </div>
+          <p class="mt-2 text-xs text-gray-500">价格预览 <span id="oPricePreview" class="font-semibold text-gray-700"></span><span class="text-gray-400">（非人民币不再自动转换；人民币价可在「活动管理 → 展开活动 → 生成人民币价」统一生成）</span></p>
+          <button onclick="Aoi.orders.addManual()" class="mt-3 px-5 py-2 btn-primary font-bold rounded">添加订单</button>
+        </div>
+
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-1">登记活动商品</h3>
+          <p class="text-sm text-gray-500 mb-3">把商品元数据（参考图 / 跳转链接 / 单价 / 限购）登记进活动商品主档，与「活动管理」展开区和团员端「我的订单」参考列同源；订单里已有的商品可在活动管理展开区点「从订单同步商品」批量补登记</p>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <input id="pActivity" list="pActivityOptions" placeholder="活动（必填，可新建名称）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="pIp" list="ipOptions" placeholder="所属 IP（选填，联动活动）" onchange="Aoi.orders.onIpChange('pIp')" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <div class="relative">
+              <input id="pType" placeholder="制品类型" readonly onclick="Aoi.orders.toggleTypePanel('pType')" class="w-full border border-gray-300 rounded px-3 py-2 text-sm cursor-pointer bg-white">
+              <div id="pTypePanel" class="hidden absolute left-0 top-full mt-1 z-40 bg-white border border-gray-200 rounded shadow-lg w-72">
+                <div class="flex items-center gap-2 p-2 border-b border-gray-100">
+                  <input id="pTypeSearch" type="text" placeholder="搜索类型…" oninput="Aoi.orders.filterTypePanel('pType')" class="flex-1 border border-gray-200 rounded px-2 py-1 text-sm">
+                  <button onclick="Aoi.orders.closeTypePanel('pType')" class="text-gray-400 hover:text-gray-600 text-xl leading-none px-1">×</button>
+                </div>
+                <div class="flex items-center gap-1 p-2 border-b border-gray-100">
+                  <input id="pTypeNewName" type="text" placeholder="快捷新建类型" class="flex-1 border border-gray-200 rounded px-2 py-1 text-sm">
+                  <select id="pTypeNewRoute" class="border border-gray-200 rounded px-1 py-1 text-xs"></select>
+                  <button onclick="Aoi.orders.quickAddType('pType')" class="px-2 py-1 btn-primary text-xs rounded">新建</button>
+                </div>
+                <div id="pTypeList" class="max-h-64 overflow-y-auto p-2"></div>
+              </div>
+            </div>
+            <input id="pModel" placeholder="型号（必填）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <select id="pCurrency" onchange="Aoi.orders.previewRmb('pPrice','pCurrency','pPricePreview')" class="border border-gray-300 rounded px-3 py-2 text-sm">
+              <option value="cny">人民币</option>
+              <option value="jpy">日元</option>
+              <option value="krw">韩元</option>
+            </select>
+            <input id="pPrice" type="number" step="0.01" placeholder="单价（人民币 / 外币原价）" oninput="Aoi.orders.previewRmb('pPrice','pCurrency','pPricePreview')" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="pLimit" type="number" step="1" min="0" placeholder="单账号限购（选填）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <div class="flex gap-2 md:col-span-2">
+              <input id="pImage" data-img-paste placeholder="参考图 URL（可上传/粘贴）" class="flex-1 min-w-0 border border-gray-300 rounded px-3 py-2 text-sm">
+              <button type="button" onclick="Aoi.img.openPicker('pImage')" class="px-3 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300 whitespace-nowrap">图片…</button>
+            </div>
+            <input id="pUrl" placeholder="跳转链接（选填，空=活动平台链接）" class="md:col-span-2 border border-gray-300 rounded px-3 py-2 text-sm">
+          </div>
+          <p class="mt-2 text-xs text-gray-500">价格预览 <span id="pPricePreview" class="font-semibold text-gray-700"></span></p>
+          <button onclick="Aoi.orders.addProduct()" class="mt-3 px-5 py-2 btn-primary font-bold rounded">登记商品</button>
+          <datalist id="pActivityOptions"></datalist>
+        </div>
+      </div>
+
+      <!-- 订单管理 -->
+      <div id="view-orders" data-view class="hidden bg-white rounded-lg border border-gray-200 p-6">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <input id="fBuyer" placeholder="按购买者筛选" oninput="Aoi.orders.render()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+          <input id="fModel" placeholder="按型号筛选" oninput="Aoi.orders.render()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+          <select id="fActivity" onchange="Aoi.orders.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+          <select id="fBatch" onchange="Aoi.orders.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+          <select id="fSort" onchange="Aoi.orders.onSortMenu(this)" title="排序（窄屏用，宽屏点击表头列）" class="sm:hidden border border-gray-300 rounded px-3 py-2 text-sm">
+            <option value="">排序：默认顺序</option>
+            <option value="activity:1">活动 ↑</option>
+            <option value="activity:-1">活动 ↓</option>
+            <option value="type:1">制品类型 ↑</option>
+            <option value="type:-1">制品类型 ↓</option>
+            <option value="model:1">型号 ↑</option>
+            <option value="model:-1">型号 ↓</option>
+            <option value="price:1">单价 低→高</option>
+            <option value="price:-1">单价 高→低</option>
+            <option value="count:1">数量 少→多</option>
+            <option value="count:-1">数量 多→少</option>
+            <option value="buyer:1">购买者 ↑</option>
+            <option value="buyer:-1">购买者 ↓</option>
+            <option value="status:1">到货状态（未到货在前）</option>
+            <option value="status:-1">到货状态（已收货在前）</option>
+            <option value="sum:1">小计 低→高</option>
+            <option value="sum:-1">小计 高→低</option>
+          </select>
+          <span id="orderStat" class="text-sm text-gray-500"></span>
+          <button onclick="Aoi.exportImage(this)" data-table="orderTable" data-name="订单管理" data-activity-from="fActivity" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="orderTable" data-name="订单管理" data-activity-from="fActivity" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+          <label class="text-sm text-gray-500 flex items-center gap-1"><input type="checkbox" onchange="Aoi.orders.toggleAll(this)"> 全选</label>
+          <select id="arriveBatchSel" onchange="Aoi.orders.onBatchSel(this)" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+          <input id="arriveDate" type="date" class="hidden border border-gray-300 rounded px-3 py-2 text-sm">
+          <button onclick="Aoi.orders.markArrived()" class="px-4 py-2 btn-primary text-sm font-bold rounded">标记到货</button>
+          <button onclick="Aoi.orders.markUnarrived()" class="px-4 py-2 bg-gray-800 text-white text-sm font-bold rounded hover:bg-gray-900">设为未到货</button>
+          <button onclick="Aoi.orders.showGenRmb()" class="px-4 py-2 btn-outline text-sm font-bold rounded" title="为勾选的外币订单按公式生成人民币价（0.5 圆整）">批量生成人民币价</button>
+          <button onclick="Aoi.orders.selectionStats()" class="px-4 py-2 border border-gray-300 text-gray-600 text-sm font-bold rounded hover:bg-gray-100" title="统计勾选订单：物件总数量 / 本体总金额 / 国际邮费 / 整体总金额">统计勾选</button>
+          <button onclick="Aoi.reservoir.openAssignFromOrders()" class="px-4 py-2 btn-outline text-sm font-bold rounded" title="把勾选订单计入蓄水池（互购净额台账）：选池子与侧向，已在池中的自动跳过，30 秒内可撤销">计入蓄水池</button>
+          <button onclick="Aoi.orders.batchDelete()" class="px-4 py-2 bg-red-600 text-white text-sm font-bold rounded hover:bg-red-700">批量删除</button>
+        </div>
+        <div class="flex gap-2 mb-4">
+          <textarea id="arrivePaste" rows="2" placeholder="粘贴代购/仓库的到货清单文本（每行一条）——AI 自动预勾选匹配订单，核对后点「标记到货」" class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+          <button onclick="Aoi.orders.pasteArriveList()" class="px-4 py-2 btn-outline text-sm font-bold rounded whitespace-nowrap self-stretch">清单预勾选</button>
+        </div>
+        <div id="genRmbBox" class="hidden flex flex-wrap items-center gap-3 mb-4 border border-gray-200 bg-gray-50 rounded-lg p-3">
+          <span class="text-sm font-semibold">公式：人民币 = 外币原价 × (</span>
+          <select id="genCurrency" onchange="Aoi.orders.onGenCurrencyChange()" class="border border-gray-300 rounded px-2 py-1 text-sm">
+            <option value="jpy">日元</option>
+            <option value="krw">韩元</option>
+          </select>
+          <span class="text-sm">汇率</span>
+          <input id="genRate" type="number" step="0.0001" class="w-24 border border-gray-300 rounded px-2 py-1 text-sm">
+          <span class="text-sm">+ 加价</span>
+          <input id="genMarkup" type="number" step="0.0001" class="w-20 border border-gray-300 rounded px-2 py-1 text-sm">
+          <span class="text-sm">) × 0.5 圆整</span>
+          <button onclick="Aoi.orders.applyGenRmb()" class="px-4 py-2 btn-primary text-sm font-bold rounded">生成</button>
+          <button onclick="Aoi.orders.hideGenRmb()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">取消</button>
+        </div>
+        <div id="reservoirAssignBox" class="hidden flex flex-wrap items-center gap-3 mb-4 border border-gray-200 bg-gray-50 rounded-lg p-3">
+          <span class="text-sm font-semibold">计入蓄水池：</span>
+          <select id="reservoirAssignPool" class="border border-gray-300 rounded px-2 py-1 text-sm"></select>
+          <select id="reservoirAssignSide" class="border border-gray-300 rounded px-2 py-1 text-sm">
+            <option value="A">侧 A（TA 帮我买 / 我欠）</option>
+            <option value="B">侧 B（我帮 TA 买 / TA 欠）</option>
+          </select>
+          <button onclick="Aoi.reservoir.confirmAssign()" class="px-4 py-2 btn-primary text-sm font-bold rounded">计入</button>
+          <button onclick="Aoi.reservoir.hideAssign()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">取消</button>
+          <span id="reservoirAssignCount" class="text-xs text-gray-400">一单只入一池，已在池中的自动跳过；计入后金额自动跟随订单改价。</span>
+        </div>
+        <div id="orderSelStat" class="hidden flex flex-wrap items-center gap-2 mb-4 border border-gray-200 bg-gray-50 rounded-lg p-3 text-sm text-gray-600">
+          <span id="orderSelStatBody" class="flex-1 min-w-0 leading-relaxed"></span>
+          <button onclick="Aoi.orders.hideSelStats()" class="px-2 py-1 text-gray-400 hover:text-gray-600 text-lg leading-none" title="收起统计">×</button>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table id="orderTable" class="w-full text-sm data-table responsive-cards">
+            <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+              <th class="px-2 py-2 text-right w-8">行号</th>
+              <th class="px-2 py-2"></th>
+              <th data-sort="activity" class="px-3 py-2 cursor-pointer select-none" title="点击排序">活动<span class="sort-arrow"></span></th><th data-sort="type" class="px-3 py-2 cursor-pointer select-none" title="点击排序">制品类型<span class="sort-arrow"></span></th><th data-sort="model" class="px-3 py-2 cursor-pointer select-none" title="点击排序">型号<span class="sort-arrow"></span></th>
+              <th data-sort="price" class="px-3 py-2 text-right cursor-pointer select-none" title="点击排序">单价(¥)<span class="sort-arrow"></span></th><th data-lowpri class="px-3 py-2 text-right">外币原价</th><th data-sort="count" class="px-3 py-2 text-right cursor-pointer select-none" title="点击排序">数量<span class="sort-arrow"></span></th>
+              <th data-sort="buyer" class="px-3 py-2 cursor-pointer select-none" title="点击排序">购买者<span class="sort-arrow"></span></th><th class="px-3 py-2">备注</th><th data-sort="status" class="px-3 py-2 cursor-pointer select-none" title="点击排序">到货状态<span class="sort-arrow"></span></th><th class="px-3 py-2">到货批次</th><th data-sort="sum" class="px-3 py-2 text-right cursor-pointer select-none" title="点击排序">小计<span class="sort-arrow"></span></th>
+              <th class="px-3 py-2"></th>
+            </tr></thead>
+            <tbody id="orderTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 活动购买人信息弹窗 -->
+      <div id="actBuyersModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg w-full max-w-xl p-6" onclick="event.stopPropagation()">
+          <h3 class="font-bold mb-1">购买人信息</h3>
+          <p id="actBuyersTitle" class="text-xs text-gray-400 mb-3"></p>
+          <div class="grid grid-cols-3 gap-2 text-xs text-gray-400 mb-1 px-1">
+            <span>购买人（圈名）</span><span>购买账号（邮箱）</span><span>送达地址</span>
+          </div>
+          <div id="actBuyerRows" class="grid gap-2 max-h-72 overflow-y-auto"></div>
+          <datalist id="abBuyerOptions"></datalist>
+          <datalist id="abAccountOptions"></datalist>
+          <div class="flex flex-wrap items-center gap-2 mt-2">
+            <button onclick="Aoi.orders.addBuyerRow()" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">＋ 添加一行</button>
+            <button onclick="Aoi.orders.genBuyersFromPlan()" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">从计划生成购买人</button>
+            <p id="actBuyersSync" class="text-xs text-gray-400"></p>
+          </div>
+          <div class="flex justify-end gap-3 mt-4">
+            <button onclick="Aoi.orders.closeActBuyers()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">取消</button>
+            <button onclick="Aoi.orders.saveActBuyers()" class="px-4 py-2 btn-primary text-sm font-bold rounded">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 活动快递单号弹窗 -->
+      <div id="actTrackModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg w-full max-w-md p-6" onclick="event.stopPropagation()">
+          <h3 class="font-bold mb-1">快递单号</h3>
+          <p id="actTrackTitle" class="text-xs text-gray-400 mb-3">每行一个单号，可随时添加行数</p>
+          <textarea id="actTrackInput" rows="6" placeholder="每行一个快递单号" class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono"></textarea>
+          <div class="flex justify-end gap-3 mt-4">
+            <button onclick="Aoi.orders.closeActTrack()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">取消</button>
+            <button onclick="Aoi.orders.saveActTrack()" class="px-4 py-2 btn-primary text-sm font-bold rounded">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 购买计划弹窗（v3.6.0 S3：与限购计划页双向同步） -->
+      <div id="actPlanModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg w-full max-w-3xl p-6" onclick="event.stopPropagation()">
+          <h3 class="font-bold mb-1">购买计划</h3>
+          <p id="actPlanTitle" class="text-xs text-gray-400 mb-1"></p>
+          <p class="text-xs text-gray-400 mb-3">与「工具 → 限购计划」双向同步：此处修改件数、确认购买状态即时生效；某商品购买失败时自动按原计算器规则重分配给其余账号</p>
+          <div id="actPlanBody" class="overflow-x-auto max-h-96"></div>
+          <div class="flex justify-end gap-2 mt-3">
+            <button onclick="Aoi.planExport.exportAll(Aoi.limits.actTarget || '')" class="px-4 py-2 btn-outline text-sm font-bold rounded" title="导出 xlsx：每个账号一个 Sheet（参考图内嵌 + 外文原名/外币价/件数/外币总价）">导出购买清单表</button>
+            <button onclick="Aoi.limits.closeActPlan()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 订单编辑弹窗 -->
+      <div id="orderEditModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg w-full max-w-md p-6" onclick="event.stopPropagation()">
+          <h3 class="font-bold mb-3">编辑订单</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <input id="eActivity" type="text" placeholder="活动" class="col-span-2 border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="eType" type="text" placeholder="制品类型" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="eModel" type="text" placeholder="型号" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="eCount" type="number" step="1" placeholder="数量" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <select id="eCurrency" class="border border-gray-300 rounded px-3 py-2 text-sm">
+              <option value="cny">人民币</option>
+              <option value="jpy">日元</option>
+              <option value="krw">韩元</option>
+            </select>
+            <input id="ePriceOrig" type="number" step="0.01" placeholder="外币原价（选填）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="ePrice" type="number" step="0.01" placeholder="人民币单价（留空=待生成）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <textarea id="eRemark" rows="2" placeholder="备注" class="col-span-2 border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+          </div>
+          <div class="flex justify-end gap-3 mt-4">
+            <button onclick="Aoi.orders.closeEdit()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">取消</button>
+            <button onclick="Aoi.orders.saveEdit()" class="px-4 py-2 btn-primary text-sm font-bold rounded">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 商品详情弹窗（v3.16.0：订单表点击型号查看商品主档，全程不跳转页面；≤640px 贴底 bottom sheet 见 styles.css） -->
+      <div id="productModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onclick="Aoi.orders.closeProduct()">
+        <div class="bg-white rounded-lg w-full max-w-lg p-6 max-h-[85vh] overflow-y-auto" onclick="event.stopPropagation()">
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div class="min-w-0">
+              <h3 id="pdModel" class="font-bold break-all"></h3>
+              <p id="pdSub" class="text-xs text-gray-400 mt-0.5"></p>
+            </div>
+            <button onclick="Aoi.orders.closeProduct()" class="text-gray-400 hover:text-gray-600 text-xl leading-none px-1 flex-shrink-0" title="关闭">×</button>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-4">
+            <div class="sm:w-40 flex-shrink-0">
+              <a id="pdImgLink" class="hidden block"><img id="pdImg" alt="参考图" class="w-full max-h-44 object-contain rounded border border-gray-200 bg-gray-50"></a>
+              <div id="pdImgEmpty" class="w-full h-36 flex items-center justify-center text-xs text-gray-400 rounded border border-dashed border-gray-300 bg-gray-50">暂无参考图</div>
+            </div>
+            <div class="flex-1 text-sm space-y-1.5 min-w-0">
+              <div><span class="text-gray-400">原名</span><span id="pdNameOrig" class="ml-2 break-all"></span></div>
+              <div><span class="text-gray-400">参考价</span><span id="pdPrice" class="ml-2"></span></div>
+              <div><span class="text-gray-400">外币原价</span><span id="pdPriceOrig" class="ml-2"></span></div>
+              <div><span class="text-gray-400">当前订单</span><span id="pdOrder" class="ml-2"></span></div>
+            </div>
+          </div>
+          <div id="pdMore" class="hidden mt-3 pt-3 border-t border-gray-100 text-sm space-y-1.5">
+            <div><span class="text-gray-400">图片链接</span><span id="pdImgUrl" class="ml-2 break-all"></span></div>
+            <div><span class="text-gray-400">购买地址</span><span id="pdBuyUrl" class="ml-2 break-all"></span></div>
+            <div><span class="text-gray-400">活动平台链接</span><span id="pdActUrl" class="ml-2 break-all"></span></div>
+            <div><span class="text-gray-400">限购</span><span id="pdLimit" class="ml-2"></span></div>
+          </div>
+          <div class="flex justify-end gap-2 mt-4">
+            <button id="pdToggle" onclick="Aoi.orders.toggleProductMore()" class="px-3 py-1.5 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">展开更多信息</button>
+            <button onclick="Aoi.orders.closeProduct()" class="px-4 py-1.5 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 活动管理 -->
+      <div id="view-activities" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex items-center mb-2"><h3 class="font-bold">活动管理</h3><button onclick="Aoi.exportSummary()" class="px-3 py-1 btn-outline rounded text-xs ml-auto">导出汇总表（全部活动）</button><button onclick="Aoi.exportImage(this)" data-table="activityTable" data-name="活动管理" class="ml-2 px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="activityTable" data-name="活动管理" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button></div>
+          <p class="text-sm text-gray-500 mb-3">为每个活动记录所属 IP、购买时间、出货日期、平台链接与进度状态</p>
+          <div class="flex flex-wrap items-center gap-3 mb-4">
+            <input id="newActivity" type="text" placeholder="新活动名称" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="newActivityIp" list="ipOptions" placeholder="所属 IP（可选）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <button onclick="Aoi.orders.addActivity()" class="px-4 py-2 btn-primary text-sm font-bold rounded">新增活动</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="activityTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th>
+                <th class="px-3 py-2">活动（点击展开商品）</th>
+                <th class="px-3 py-2">所属 IP</th>
+                <th class="px-3 py-2">购买时间</th>
+                <th class="px-3 py-2">出货日期</th>
+                <th data-lowpri class="px-3 py-2">出货（模糊）</th>
+                <th class="px-3 py-2">进度</th>
+                <th class="px-3 py-2">购买人</th>
+                <th class="px-3 py-2">商品</th>
+                <th class="px-3 py-2">备注</th>
+                <th class="px-3 py-2"></th>
+              </tr></thead>
+              <tbody id="activityTbody"></tbody>
+            </table>
+            <datalist id="shipFuzzyOptions"></datalist>
+            <datalist id="actProductTypeOptions"></datalist>
+          </div>
+        </div>
+      </div>
+
+      <!-- 买家管理（v3.6.0 S1 自活动管理页迁出独立 tab） -->
+      <div id="view-buyers" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex items-center mb-2"><h3 class="font-bold">买家管理</h3><button onclick="Aoi.exportImage(this)" data-table="buyerTable" data-name="买家列表" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="buyerTable" data-name="买家列表" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button></div>
+          <p class="text-sm text-gray-500 mb-3">列出所有买家圈名；点击圈名查看其全部订单（订单按状态着色：灰=未到货、琥珀=已到货待发货、绿=已发货/已收货）。删除后清除其订单/交费/地址/通知等记录，删除前请确认其无未处理完的订单</p>
+          <input id="buyerSearch" type="text" placeholder="筛选圈名…" oninput="Aoi.orders.renderBuyers()" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3">
+          <div class="overflow-x-auto">
+            <table id="buyerTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th>
+                <th class="px-3 py-2">圈名（CN）</th>
+                <th class="px-3 py-2 text-right">订单数</th>
+                <th class="px-3 py-2 text-right">未到货</th>
+                <th class="px-3 py-2 text-right">待发货</th>
+                <th class="px-3 py-2 text-right">已发待收</th>
+                <th class="px-3 py-2 text-right">已完成</th>
+                <th class="px-3 py-2"></th>
+              </tr></thead>
+              <tbody id="buyerTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 类型管理 -->
+      <div id="view-types" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">制品类型库</h3>
+          <p class="text-sm text-gray-500 mb-3">为每个类型标注发货线路标签（常规二次元线路 / 一般线路发送 / 大件类 / 名贵类），录入订单时按线路分组选择</p>
+          <div class="flex flex-wrap items-center gap-3 mb-4">
+            <input id="newType" type="text" placeholder="新类型名称" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <select id="newTypeRoute" class="border border-gray-300 rounded px-3 py-2 text-sm">
+              <option>常规二次元线路</option><option>一般线路发送</option><option>大件类</option><option>名贵类</option><option>未分类</option>
+            </select>
+            <button onclick="Aoi.orders.addType()" class="px-4 py-2 btn-primary text-sm font-bold rounded">新增类型</button>
+          </div>
+          <input id="typeSearch" type="text" placeholder="筛选类型（名称或线路关键词）…" oninput="Aoi.orders.renderTypes()" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3">
+          <div id="typeGroups"></div>
+        </div>
+
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">按 IP 设置常用类型</h3>
+          <p class="text-sm text-gray-500 mb-3">选中 IP 后勾选该 IP 的常用类型，录入订单时这些类型会优先展示</p>
+          <select id="typeIpSel" onchange="Aoi.orders.renderTypeIp()" class="border border-gray-300 rounded px-3 py-2 text-sm mb-3">
+            <option value="">选择 IP…</option>
+          </select>
+          <input id="typeIpSearch" type="text" placeholder="筛选类型（模糊关键词）…" oninput="Aoi.orders.filterTypeIp()" class="block w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3">
+          <div id="typeIpBox" class="flex flex-wrap"></div>
+        </div>
+      </div>
+
+      <!-- 囤货地管理 -->
+      <div id="view-warehouse" data-view class="hidden grid gap-4 max-w-3xl">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">囤货地管理</h3>
+          <p class="text-sm text-gray-500 mb-3">维护囤货站点（名称 + 收款码），团员可申请换囤货地</p>
+          <div class="flex flex-wrap items-center gap-3 mb-3">
+            <input id="whName" type="text" placeholder="囤货地名称（如 上海仓）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="whQr" type="text" data-img-paste placeholder="收款码 URL（选填，可上传/粘贴）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <button type="button" onclick="Aoi.img.openPicker('whQr')" class="px-3 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">图片…</button>
+            <button onclick="Aoi.warehouse.add()" class="px-4 py-2 btn-primary text-sm font-bold rounded">新增</button>
+          </div>
+          <ul id="whList"></ul>
+        </div>
+      </div>
+
+      <!-- 国际批次 -->
+      <div id="view-batches" data-view class="hidden grid gap-4 max-w-3xl">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">新建到货批次</h3>
+          <p class="text-sm text-gray-500 mb-3">到货批次按日期划分，同日期商品归为同一批</p>
+          <div class="flex gap-3">
+            <input id="newBatchDate" type="date" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <input id="newBatchName" type="text" placeholder="批次名称（可选，默认用日期）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <button onclick="Aoi.orders.createBatch()" class="px-4 py-2 btn-primary text-sm font-bold rounded">新建批次</button>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">批次列表</h3>
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+              <th class="px-3 py-2">到货日期</th><th class="px-3 py-2 text-right">订单数</th><th></th>
+            </tr></thead>
+            <tbody id="batchTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 国际计算 -->
+      <div id="view-intl" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">国际运费计算</h3>
+          <p class="text-sm text-gray-500 mb-3">选到货批次，填该批国际运费总额，按重量分摊到每件商品</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="intlBatch" onchange="Aoi.intl.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+            <input id="intlTarget" type="number" step="0.01" placeholder="国际运费总额 (¥)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <button onclick="Aoi.intl.saveTarget()" class="px-4 py-2 btn-primary text-sm font-bold rounded">保存总额</button>
+            <button onclick="Aoi.intl.saveAllocation()" class="px-4 py-2 btn-primary text-sm font-bold rounded">保存分摊到订单</button>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex items-center mb-2">
+            <h3 class="font-bold">分摊明细</h3>
+            <button onclick="Aoi.exportImage(this)" data-table="intlTable" data-name="分摊明细" data-batch-from="intlBatch" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="intlTable" data-name="分摊明细" data-batch-from="intlBatch" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="intlTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">制品</th><th class="px-3 py-2 text-right">数量</th>
+                <th class="px-3 py-2">单位重量</th><th class="px-3 py-2 text-right">总重量</th>
+                <th class="px-3 py-2 text-right">均价（按重量）</th><th class="px-3 py-2">加权单价（可覆盖）</th><th class="px-3 py-2 text-right">总国际费</th>
+              </tr></thead>
+              <tbody id="intlTbody"></tbody>
+            </table>
+          </div>
+          <p id="intlStat" class="mt-2 text-sm text-gray-500"></p>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex items-center mb-2">
+            <h3 class="font-bold">每人应付国际费</h3>
+            <button onclick="Aoi.exportImage(this)" data-table="intlBuyerTable" data-name="每人应付国际费" data-batch-from="intlBatch" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="intlBuyerTable" data-name="每人应付国际费" data-batch-from="intlBatch" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="intlBuyerTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">购买者</th>
+                <th class="px-3 py-2">购买内容</th><th class="px-3 py-2 text-right">货物件数</th><th class="px-3 py-2 text-right">国际金额</th>
+                <th class="px-3 py-2 text-right">国内额外金额</th>
+              </tr></thead>
+              <tbody id="intlBuyerTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 悬浮仪表盘：目标金额插值（可收起，滚动时常驻） -->
+        <div id="intlGauge" class="hidden fixed bottom-4 right-4 z-40 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-gray-500">目标金额插值</span>
+            <button id="intlGaugeToggle" onclick="Aoi.intl.toggleGauge()" class="text-xs text-gray-400 hover:text-gray-600">收起</button>
+          </div>
+          <div id="intlGaugeBody">
+            <div class="h-2 bg-gray-100 rounded overflow-hidden mb-1"><div id="intlGaugeBar" class="h-full bg-blue-500 transition-all" style="width:0%"></div></div>
+            <div id="intlGaugeText" class="text-xs text-gray-600"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 事务审批 -->
+      <div id="view-approval" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">事务审批（国际费交费审核）</h3>
+          <p class="text-sm text-gray-500 mb-3">按到货批次逐人核实国际费交费，标记已交 / 驳回</p>
+          <select id="approvalBatch" onchange="Aoi.approval.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex items-center mb-2">
+            <h3 class="font-bold">审核列表</h3>
+            <button onclick="Aoi.exportImage(this)" data-table="approvalTable" data-name="审核列表" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="approvalTable" data-name="审核列表" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="approvalTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">购买者</th><th class="px-3 py-2 text-right">货款</th>
+                <th class="px-3 py-2 text-right">应付国际费</th><th class="px-3 py-2">状态</th><th class="px-3 py-2">操作</th>
+              </tr></thead>
+              <tbody id="approvalTbody" onclick="Aoi.approval.onAction(event)"></tbody>
+            </table>
+          </div>
+          <p id="approvalStat" class="mt-2 text-sm text-gray-500"></p>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">催缴名单</h3>
+          <p class="text-sm text-gray-500 mb-2">生成未交费名单，复制后发到群里催缴</p>
+          <button onclick="Aoi.approval.remind()" class="mb-2 px-4 py-2 btn-primary text-sm font-bold rounded">生成催缴名单</button>
+          <button onclick="Aoi.approval.copyRemind()" class="mb-2 ml-2 px-4 py-2 bg-gray-800 text-white text-sm font-bold rounded hover:bg-gray-900">复制</button>
+          <textarea id="approvalRemind" rows="6" readonly class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex items-center mb-2">
+            <h3 class="font-bold">换囤货地申请</h3>
+            <button onclick="Aoi.exportImage(this)" data-table="transferTable" data-name="换囤货地申请" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="transferTable" data-name="换囤货地申请" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button>
+          </div>
+          <p class="text-sm text-gray-500 mb-3">团员申请换囤货地，同意后按新囤货地发货</p>
+          <div class="overflow-x-auto">
+            <table id="transferTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">购买者</th><th class="px-3 py-2">批次</th>
+                <th class="px-3 py-2">目标囤货地</th><th class="px-3 py-2">理由</th><th class="px-3 py-2">操作</th>
+              </tr></thead>
+              <tbody id="transferTbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex items-center mb-2">
+            <h3 class="font-bold">改圈名申请</h3>
+            <button onclick="Aoi.exportImage(this)" data-table="cnChangeTable" data-name="改圈名申请" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="cnChangeTable" data-name="改圈名申请" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button>
+          </div>
+          <p class="text-sm text-gray-500 mb-3">团员申请更改圈名，同意后其订单/交费/地址/QQ 绑定将迁移到新圈名</p>
+          <div class="overflow-x-auto">
+            <table id="cnChangeTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th><th class="px-3 py-2">原圈名</th><th class="px-3 py-2">新圈名</th>
+                <th class="px-3 py-2">QQ</th><th class="px-3 py-2">操作</th>
+              </tr></thead>
+              <tbody id="cnChangeTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 发货管理 -->
+      <div id="view-ship" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">发货管理</h3>
+          <p class="text-sm text-gray-500 mb-3">选到货批次，录快递单号、设合照、标记发货（单号请复制到菜鸟裹裹查询）</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="shipBatch" onchange="Aoi.ship.render()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+            <button onclick="Aoi.exportImage(this)" data-table="shipTable" data-name="发货排发" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="shipTable" data-name="发货排发" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 ml-2">下载表格</button>
+          </div>
+          <div class="mt-3 flex gap-2">
+            <textarea id="shipTrackingPaste" rows="2" placeholder="粘贴代购/快递发来的单号信息（AI 自动识别归属并预填未发货订单的单号列，请表内核对）" class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm font-mono"></textarea>
+            <button onclick="Aoi.ship.smartTracking()" class="px-4 py-2 btn-outline text-sm font-bold rounded whitespace-nowrap">单号智能预填</button>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <div class="flex flex-wrap items-center gap-3 mb-3">
+            <label class="text-sm text-gray-500 flex items-center gap-1"><input type="checkbox" onchange="Aoi.ship.toggleAll(this)"> 全选</label>
+            <input id="shipPhoto" type="text" data-img-paste placeholder="合照 URL（可上传/粘贴）" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <button type="button" onclick="Aoi.img.openPicker('shipPhoto')" class="px-3 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">图片…</button>
+            <button onclick="Aoi.ship.setPhoto()" class="px-4 py-2 btn-primary text-sm font-bold rounded">批量设合照</button>
+            <select id="shipStatus" class="border border-gray-300 rounded px-3 py-2 text-sm">
+              <option value="已发">设为已发</option>
+              <option value="未发">设为未发</option>
+            </select>
+            <button onclick="Aoi.ship.setShipped()" class="px-4 py-2 bg-gray-800 text-white text-sm font-bold rounded hover:bg-gray-900">批量设发货</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="shipTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th>
+                <th class="px-2 py-2"></th>
+                <th class="px-3 py-2">购买者</th><th class="px-3 py-2">制品</th><th class="px-3 py-2">发货线路</th><th class="px-3 py-2 text-right">数量</th>
+                <th class="px-3 py-2">囤货地</th>
+                <th class="px-3 py-2">收件地址</th>
+                <th class="px-3 py-2">合照</th><th class="px-3 py-2">快递单号</th><th class="px-3 py-2">发货状态</th>
+              </tr></thead>
+              <tbody id="shipTbody"></tbody>
+            </table>
+          </div>
+          <p id="shipStat" class="mt-2 text-sm text-gray-500"></p>
+        </div>
+      </div>
+
+      <!-- 通知公告 -->
+      <div id="view-notify" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">发布公告</h3>
+          <p class="text-sm text-gray-500 mb-2">团员端首页可见，可一键推送 QQ 群</p>
+          <textarea id="announceInput" rows="2" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-2" placeholder="公告内容"></textarea>
+          <button onclick="Aoi.announce.publish()" class="px-4 py-2 btn-primary text-sm font-bold rounded">发布</button>
+          <button onclick="Aoi.announce.publish(true)" class="px-4 py-2 btn-primary text-sm font-bold rounded">发布并推送 QQ 群</button>
+          <ul id="announceList" class="mt-3"></ul>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">通知生成</h3>
+          <p class="text-sm text-gray-500 mb-3">按当前数据自动生成催缴 / 发货通知（进入应用时也会自动同步），也可按批次手动补发</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="notifyBatch" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+            <button onclick="Aoi.notify.generate('remind')" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">生成催缴通知</button>
+            <button onclick="Aoi.notify.generate('shipped')" class="px-4 py-2 btn-primary text-sm font-bold rounded">生成发货通知</button>
+            <button onclick="Aoi.notify.sync()" class="px-4 py-2 bg-gray-800 text-white text-sm font-bold rounded hover:bg-gray-900">同步生成</button>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">通知列表</h3>
+          <div class="flex flex-wrap items-center gap-3 mb-3">
+            <button onclick="Aoi.notify.copyAll()" class="px-4 py-2 btn-primary text-sm font-bold rounded">复制全部（未发）</button>
+            <button onclick="Aoi.notify.pushBot('all')" class="px-4 py-2 btn-primary text-sm font-bold rounded">推送·私聊+群@（推荐）</button>
+            <button onclick="Aoi.notify.pushBot('group')" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">推送·仅群发(@)</button>
+            <button onclick="Aoi.notify.pushBot('private')" class="px-4 py-2 btn-primary text-sm font-bold rounded">推送·仅私聊</button>
+            <button onclick="Aoi.notify.clearSent()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-bold rounded hover:bg-gray-300">清除已发送</button>
+            <span class="ml-auto flex items-center gap-1 text-xs">
+              <button data-notify-filter="all" class="px-3 py-1.5 rounded font-bold">全部</button>
+              <button data-notify-filter="unsent" class="px-3 py-1.5 rounded font-bold">仅未发</button>
+            </span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-3 py-2">类型</th><th class="px-3 py-2">对象</th>
+                <th class="px-3 py-2">内容</th><th class="px-3 py-2">日期</th><th class="px-3 py-2">操作</th>
+              </tr></thead>
+              <tbody id="notifyTbody"></tbody>
+            </table>
+          </div>
+          <p id="notifyStat" class="mt-2 text-sm text-gray-500"></p>
+        </div>
+      </div>
+
+      <!-- QQ 工单（独立视图，与通知公告并列；F11-M13） -->
+      <div id="view-tickets" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">QQ 工单处理台 <span class="text-xs font-normal text-gray-400">F11</span></h3>
+          <p class="text-sm text-gray-500 mb-3">买家私聊「转人工」的工单在此处理：查看 / 回复（一键同步到QQ）/ 改状态 / 设置 QQ 提醒（每日到点私发摘要）</p>
+          <div class="flex items-center gap-3 mb-3">
+            <button onclick="Aoi.tickets.load(true)" class="px-4 py-2 btn-primary text-sm font-bold rounded">刷新工单</button>
+            <span class="text-xs text-gray-400">近 14 天 · 点击行展开处理卡</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-3 py-2">编号</th><th class="px-3 py-2">昵称</th>
+                <th class="px-3 py-2">联系方式</th><th class="px-3 py-2">提交时间</th><th class="px-3 py-2">状态</th>
+              </tr></thead>
+              <tbody id="ticketTbody"></tbody>
+            </table>
+          </div>
+          <div id="ticketDetail" class="hidden mt-4"></div>
+        </div>
+      </div>
+
+      <!-- 计算器 -->
+      <div id="view-calc" data-view class="hidden grid gap-4 max-w-4xl">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-3">汇率与加价设置</h3>
+          <p class="text-sm text-gray-500 mb-3">汇率与加价公式（v1.8.0 起录入不再自动转换；「订单管理 → 批量生成人民币价」与单笔换算使用此配置）</p>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div><label class="block text-xs text-gray-500 mb-1">日元汇率</label><input id="jpyRate" type="number" step="0.0001" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">日元加价（0.00n）</label><input id="jpyMarkup" type="number" step="0.0001" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">韩元汇率</label><input id="krwRate" type="number" step="0.0001" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs text-gray-500 mb-1">韩元加价（0.00n）</label><input id="krwMarkup" type="number" step="0.0001" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></div>
+          </div>
+          <button onclick="Aoi.calc.save()" class="mt-3 px-5 py-2 btn-primary font-bold rounded">保存设置</button>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-3">单笔换算</h3>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <select id="cCurrency" onchange="Aoi.calc.render()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+              <option value="jpy">日元 JPY</option>
+              <option value="krw">韩元 KRW</option>
+            </select>
+            <input id="cForeign" type="number" step="0.01" placeholder="外币价" oninput="Aoi.calc.render()" class="border border-gray-300 rounded px-3 py-2 text-sm">
+          </div>
+          <p class="mt-4 text-lg font-bold" id="cResult">—</p>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">批量换算</h3>
+          <p class="text-sm text-gray-500 mb-2">每行一个外币价，逗号或换行分隔（用上方所选货币）</p>
+          <textarea id="cBatchIn" rows="4" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+          <button onclick="Aoi.calc.batch()" class="mt-2 px-4 py-2 btn-primary text-sm font-bold rounded">批量换算</button>
+          <pre id="cBatchOut" class="mt-3 text-sm whitespace-pre-wrap"></pre>
+        </div>
+      </div>
+
+      <!-- 限购购买计划计算器 -->
+      <div id="view-limits" data-view class="hidden grid gap-4">
+        <div class="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 class="font-bold mb-2">限购购买计划计算器</h3>
+          <p class="text-sm text-gray-500 mb-3">选活动 → 设限购 → 填包邮金额与账号数：先把全部排单数量分配到各账号，再在账号间调剂，让尽可能多的账号凑满包邮</p>
+          <div class="flex flex-wrap items-center gap-3 mb-4">
+            <select id="limActivity" onchange="Aoi.limits.load()" class="border border-gray-300 rounded px-3 py-2 text-sm"></select>
+            <input id="limFreeShip" type="number" step="0.01" placeholder="每单包邮金额" class="border border-gray-300 rounded px-3 py-2 text-sm w-36">
+            <select id="limFreeShipCurrency" class="border border-gray-300 rounded px-2 py-2 text-sm">
+              <option value="cny">人民币</option><option value="jpy">日元</option><option value="krw">韩元</option>
+            </select>
+            <input id="limAccounts" type="number" step="1" min="1" placeholder="可使用的账号数量" class="border border-gray-300 rounded px-3 py-2 text-sm w-40">
+            <input id="limMaxTypes" type="number" step="1" min="0" placeholder="每账号最大购买种类（空=不限）" class="border border-gray-300 rounded px-3 py-2 text-sm w-56">
+          </div>
+          <div class="flex flex-wrap items-center gap-3 mb-2">
+            <span class="text-sm text-gray-500">批量设置限购数：</span>
+            <input id="limBulk" type="number" step="1" min="0" placeholder="限购数" class="w-24 border border-gray-300 rounded px-2 py-1 text-sm">
+            <button onclick="Aoi.limits.applyBulkLimit()" class="px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">应用到全部</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="limProductTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th>
+                <th class="px-3 py-2">制品类型</th><th class="px-3 py-2">型号</th>
+                <th class="px-3 py-2 text-right">排单数量</th><th class="px-3 py-2 text-right">参考单价(¥)</th>
+                <th class="px-3 py-2 text-right">外币原价</th>
+                <th class="px-3 py-2">单账号限购（空=不限）</th>
+              </tr></thead>
+              <tbody id="limProductTbody"></tbody>
+            </table>
+          </div>
+          <button onclick="Aoi.limits.plan()" class="mt-4 px-5 py-2 btn-primary text-sm font-bold rounded">计算购买计划</button>
+        </div>
+        <div id="limResultBox" class="bg-white rounded-lg border border-gray-200 p-6 hidden">
+          <div class="flex items-center mb-2">
+            <h3 class="font-bold">购买计划结果</h3>
+            <button onclick="Aoi.exportImage(this)" data-table="limResultTable" data-name="限购购买计划" data-activity-from="limActivity" class="ml-auto px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">导出图片</button><button onclick="Aoi.tableExport(this)" data-table="limResultTable" data-name="限购购买计划" data-activity-from="limActivity" class="ml-2 px-3 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100">下载表格</button><button onclick="Aoi.planExport.exportAll((document.getElementById('limActivity')||{}).value)" class="ml-2 px-3 py-1 btn-outline rounded text-xs" title="按当前活动已存购买计划导出 xlsx：每个账号一个 Sheet（参考图内嵌 + 外文原名/外币价/件数/外币总价）">导出购买清单表（每账号一个 Sheet）</button>
+          </div>
+          <p id="limResultStat" class="text-sm text-gray-500 mb-2"></p>
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span class="text-xs text-gray-400 select-none">批量操作：</span>
+            <select id="limBatchSel" class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+              <option value="已购买">已购买</option>
+              <option value="待购买">待购买</option>
+              <option value="购买失败">购买失败</option>
+            </select>
+            <button onclick="Aoi.limits.batchSetStatus((document.getElementById('limActivity')||{}).value, document.getElementById('limBatchSel').value)" class="px-3 py-1.5 btn-outline rounded text-xs font-bold">应用到全部条目</button>
+            <button onclick="Aoi.limits.resetStatuses((document.getElementById('limActivity')||{}).value)" class="px-3 py-1.5 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 font-bold" title="全部条目重置为「待购买」（30 秒内可撤销）">一键恢复默认</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="limResultTable" class="w-full text-sm data-table">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-200">
+                <th class="px-2 py-2 text-right w-8">行号</th>
+                <th class="px-3 py-2">账号</th><th class="px-3 py-2">购买内容</th>
+                <th class="px-3 py-2 text-right">件数</th><th class="px-3 py-2 text-right">金额(¥)</th><th class="px-3 py-2 text-right">外币原价</th><th class="px-3 py-2 text-right">包邮状态</th>
+                <th class="px-3 py-2">购买状态</th>
+              </tr></thead>
+              <tbody id="limResultTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 蓄水池 · 互购净额台账（v3.25.0；仅管理端，工具组导航） -->
+      <div id="view-reservoir" data-view class="hidden grid gap-4 max-w-6xl">
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="text-lg font-bold">蓄水池 · 互购净额台账</h2>
+          <span class="text-xs text-gray-400 flex-1 min-w-0">和日本/韩国代购互买的挂账本：订单计入两侧（A=TA帮我买/我欠，B=我帮TA买/TA欠），按币种实时净额，攒到合适时机一次结清——缓解每笔转账的不便与手续费。仅管理端可见，数据存团队 blob。</span>
+          <button onclick="Aoi.reservoir.modalNewPool()" class="ml-auto px-4 py-2 btn-primary text-sm font-bold rounded whitespace-nowrap">＋ 新建蓄水池</button>
+        </div>
+        <div id="reservoirBody" class="grid gap-4"></div>
+        <div id="reservoirModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div id="reservoirModalBox" class="bg-white rounded-lg w-full max-w-lg p-6 max-h-[85vh] overflow-y-auto">
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- 导入确认弹窗 -->
+  <div id="importModal" class="hidden fixed inset-0 z-[9998] bg-black bg-opacity-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg border border-gray-200 p-6 w-full max-w-md">
+      <h3 class="font-bold mb-1">确认导入</h3>
+      <p class="text-sm text-gray-500 mb-4">识别到 <span id="importCount" class="font-semibold">0</span> 条订单，请确认活动名与 IP：</p>
+      <label class="block text-sm text-gray-600 mb-1">活动名</label>
+      <input id="importActivity" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3">
+      <label class="block text-sm text-gray-600 mb-1">IP（作品，如 宝可梦 / 术力口）</label>
+      <input id="importIp" list="ipOptions" class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-3">
+      <label class="flex items-center gap-2 text-sm text-gray-600 mb-4"><input id="importAutoRegister" type="checkbox" checked> 未识别的新商品自动登记进商品主档（下次导入/录入即可识别，可关）</label>
+      <div class="flex gap-3">
+        <button onclick="Aoi.orders.confirmImport()" class="flex-1 btn-primary font-bold py-2 rounded">确认导入</button>
+        <button onclick="Aoi.orders.cancelImport()" class="flex-1 bg-gray-200 text-gray-700 font-bold py-2 rounded hover:bg-gray-300">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 活动级批量生成人民币价弹窗（v3.15.0 S5：自订单管理迁入活动管理，公式可临时调整） -->
+  <div id="actGenRmbModal" class="hidden fixed inset-0 z-[9998] bg-black bg-opacity-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg border border-gray-200 p-6 w-full max-w-lg">
+      <h3 id="agTitle" class="font-bold mb-1">生成人民币价</h3>
+      <p class="text-sm text-gray-500 mb-3">公式：人民币 = 外币原价 ×（汇率 + 加价）× 0.5 圆整。此处调整只作用于本次生成，不写入计算器设置。</p>
+      <div class="flex flex-wrap items-center gap-3 mb-3">
+        <select id="agCurrency" onchange="Aoi.orders.onAgCurrencyChange()" class="border border-gray-300 rounded px-2 py-1 text-sm">
+          <option value="jpy">日元</option>
+          <option value="krw">韩元</option>
+        </select>
+        <span class="text-sm">汇率</span>
+        <input id="agRate" type="number" step="0.0001" class="w-24 border border-gray-300 rounded px-2 py-1 text-sm">
+        <span class="text-sm">+ 加价</span>
+        <input id="agMarkup" type="number" step="0.0001" class="w-20 border border-gray-300 rounded px-2 py-1 text-sm">
+      </div>
+      <div class="text-sm text-gray-600 space-y-1 mb-4">
+        <label class="flex items-center gap-2"><input id="agScopeProducts" type="checkbox" checked> <span id="agProductsLabel">商品主档</span></label>
+        <label class="flex items-center gap-2"><input id="agScopeOrders" type="checkbox" checked> <span id="agOrdersLabel">该活动外币订单</span></label>
+        <label class="flex items-center gap-2"><input type="radio" name="agCover" value="fill" checked> 仅补空缺（已有人民币价不动）</label>
+        <label class="flex items-center gap-2"><input type="radio" name="agCover" value="all"> 全部按公式重算（覆盖已有）</label>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="Aoi.orders.applyActGenRmb()" class="flex-1 btn-primary font-bold py-2 rounded">生成</button>
+        <button onclick="Aoi.orders.hideActGenRmb()" class="flex-1 bg-gray-200 text-gray-700 font-bold py-2 rounded hover:bg-gray-300">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全屏 loading -->
+  <div id="globalLoading" class="hidden fixed inset-0 z-[9999] bg-black bg-opacity-40 flex items-center justify-center">
+    <div class="bg-white rounded-lg px-6 py-4 flex items-center gap-3">
+      <div class="animate-spin h-5 w-5 border-2 border-blue-600 border-t-transparent rounded-full"></div>
+      <span id="loadingText" class="text-sm">处理中...</span>
+    </div>
+  </div>
+
+  <!-- 图片选择弹窗（v3.6.1：粘贴图片 / 上传图片 / 粘贴图床链接 三合一） -->
+  <div id="imgPickerModal" class="hidden fixed inset-0 z-[10001] bg-black bg-opacity-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6" onclick="event.stopPropagation()">
+      <h3 class="font-bold text-lg mb-1">添加图片</h3>
+      <p id="imgPickerTitle" class="text-xs text-gray-400 mb-3"></p>
+      <div id="imgPasteZone" class="border-2 border-dashed border-gray-300 rounded-lg px-4 py-5 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 mb-3 select-none" onclick="Aoi.img.focusPickerUrl()">
+        <p class="text-sm font-bold text-gray-700">① 粘贴图片</p>
+        <p class="text-xs text-gray-400 mt-1">截图后直接按 Ctrl+V（无需点击任何输入框）</p>
+      </div>
+      <div class="flex items-center gap-2 mb-2">
+        <label class="px-3 py-2 btn-primary text-sm font-bold rounded cursor-pointer whitespace-nowrap">② 上传图片<input id="imgPickerFile" type="file" accept="image/*" class="hidden" onchange="Aoi.img.pickerFileInput(this)"></label>
+        <input id="imgUrlInput" data-img-paste placeholder="③ 或粘贴图床链接（https://…）" class="flex-1 min-w-0 border border-gray-300 rounded px-2 py-2 text-sm" oninput="Aoi.img.applyPickedUrl(this.value)">
+      </div>
+      <p id="imgPickerStatus" class="text-xs text-gray-500 mb-2"></p>
+      <div id="imgPickerPreview" class="hidden mb-3">
+        <div class="flex items-center gap-2">
+          <img id="imgPickerPreviewImg" class="w-16 h-16 object-cover rounded border border-gray-200 shrink-0" alt="预览">
+          <span id="imgPickerPreviewUrl" class="text-xs text-gray-400 break-all flex-1"></span>
+        </div>
+      </div>
+      <div class="flex justify-end gap-3">
+        <button onclick="Aoi.img.closePicker()" class="px-4 py-2 rounded font-bold text-gray-600 border border-gray-300 hover:bg-gray-100">取消</button>
+        <button id="imgPickerConfirm" onclick="Aoi.img.confirmPicker()" class="px-4 py-2 rounded font-bold btn-primary disabled:opacity-40 disabled:cursor-not-allowed" disabled>确认填入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义确认弹窗 -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[10000] bg-black bg-opacity-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-sm p-6">
+      <h3 id="confirmTitle" class="font-bold text-lg mb-2">确认操作</h3>
+      <p id="confirmBody" class="text-sm text-gray-600 mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="confirmCancel" class="px-4 py-2 rounded font-bold text-gray-600 border border-gray-300 hover:bg-gray-100">取消</button>
+        <button id="confirmOk" class="px-4 py-2 rounded font-bold btn-primary">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 撤销栏 -->
+  <div id="undoBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[10000] flex items-center gap-3 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-lg">
+    <span class="text-sm"><span id="undoLabel"></span>已删除</span>
+    <button onclick="Aoi.undo.restore()" class="px-3 py-1 bg-white text-gray-900 text-sm font-bold rounded hover:bg-gray-200">撤销</button>
+  </div>
+
+  <datalist id="ipOptions"></datalist>
+  <datalist id="oActivityOptions"></datalist>
+  <datalist id="oModelOptions"></datalist>
+
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/team.js"></script>
+  <script src="js/import.js"></script>
+  <script src="js/orders.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/intl.js"></script>
+  <script src="js/approval.js"></script>
+  <script src="js/shipping.js"></script>
+  <script src="js/member.js"></script>
+    <script src="js/member-auth-v1.js"></script>
+    <script src="js/member-auth-data-v1.js"></script>
+    <script src="js/member-auth-writes-v1.js"></script>
+    <script src="js/member-auth-portal-v1.js"></script>
+    <script src="js/member-auth-ui.js"></script>
+    <script src="js/member-auth-requests-admin.js"></script>
+  <script src="js/notify.js"></script>
+  <script src="js/bot.js"></script>
+  <script src="js/tickets.js"></script>
+  <script src="js/limits.js"></script>
+  <script src="js/warehouse.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/image-upload.js"></script>
+  <script src="js/summary-export.js"></script>
+  <script src="js/plan-export.js"></script>
+  <script src="js/typesafe.js"></script>
+  <script src="js/species-zh.js"></script>
+  <script src="js/catalog-dict.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/reservoir.js"></script>
+</body>
+</html>
+

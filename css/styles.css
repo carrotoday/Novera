@@ -1,0 +1,345 @@
+/* Aoi-system — Claude editorial 设计系统（暖奶油 canvas + 珊瑚 primary + 深海军蓝 surface） */
+
+:root {
+  --canvas: #faf9f5;
+  --surface: #ffffff;
+  --surface-card: #efe9de;
+  --hairline: #e6dfd8;
+  --text: #141413;      /* ink */
+  --body: #3d3d3a;
+  --muted: #6c6a64;
+  --muted-soft: #8e8b82;
+  --primary: #cc785c;         /* coral */
+  --primary-active: #a9583e;
+  --success: #5db872;
+  --warning: #d4a017;
+  --error: #c64545;
+  --serif: "Cormorant Garamond", "EB Garamond", Georgia, "Songti SC", "SimSun", "Noto Serif SC", serif;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--sans);
+  color: var(--text);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 展示标题：slab-serif 400 常规字重 + 负字距（正文仍是 sans） */
+h1, h2, h3,
+.font-serif {
+  font-family: var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.font-mono {
+  font-family: var(--mono);
+}
+
+/* 输入焦点：边框转珊瑚 + 3px 珊瑚 15% 外环 */
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px rgba(204, 120, 92, 0.15);
+}
+
+/* 侧边栏导航：当前项珊瑚底白字（v3.16.0 由 bg-blue-600 特例改为正式 .nav-active 类） */
+[data-nav].nav-active {
+  background: var(--primary);
+  color: #fff;
+}
+[data-nav].nav-active:hover {
+  background: var(--primary-active);
+}
+
+/* v3.16.0 按钮配色收敛：全站实底主操作统一珊瑚、描边导出统一珊瑚描边（替代散落的 Tailwind 蓝/绿/靛/紫） */
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--primary-active);
+}
+.btn-outline {
+  border: 1px solid rgba(204, 120, 92, 0.45);
+  color: var(--primary);
+  background: transparent;
+}
+.btn-outline:hover {
+  background: rgba(204, 120, 92, 0.08);
+}
+
+/* 卡片 hover 微阴影（文档 0 1px 3px rgba(20,20,19,0.08)，阴影罕见） */
+.aoi-card-hover {
+  transition: box-shadow 0.2s ease;
+}
+.aoi-card-hover:hover {
+  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.08);
+}
+
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #e6dfd8;
+  border-radius: 5px;
+  border: 2px solid #faf9f5;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8e8b82;
+}
+
+/* 数据表：窄屏横向滚动，避免挤成竖排 */
+.overflow-x-auto table {
+  width: max-content;
+  min-width: 100%;
+}
+.overflow-x-auto th,
+.overflow-x-auto td {
+  white-space: nowrap;
+}
+
+/* 数据表：表头底色 + 虚线行分隔 + 斑马纹（便于数行） */
+.data-table thead th {
+  background: var(--surface-card);
+  color: var(--body);
+}
+.data-table tbody tr {
+  border-bottom: 1px dashed var(--hairline);
+}
+.data-table tbody tr:nth-child(even) {
+  background: var(--canvas);
+}
+
+/* v1.8.0：允许换行的单元格（opted-in，默认横向滚动表仍 nowrap） */
+.data-table td.wrap {
+  white-space: normal;
+  word-break: break-word;
+  min-width: 5rem;
+}
+
+/* v3.17.1：每人应付国际费「购买内容」列——宽度上限随页面宽度自适应：
+   min() 取 28rem 与 42vw 较小者（桌面 ≥1067px 稳定在 28rem，之下随视口线性收窄），
+   超出上限自动换行；≤640px 再收窄，避免长内容把单列撑爆导致表格大幅横向溢出 */
+.data-table td.intl-content-cell {
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: min(28rem, 42vw);
+}
+@media (max-width: 640px) {
+  .data-table td.intl-content-cell {
+    max-width: min(18rem, 55vw);
+  }
+}
+
+/* v3.2.0（T4）：长表视口内滚动 —— 容器限高，横向滚动条始终在可视区内，
+   表头吸顶、首列吸附（原先仅 ≤767px 有首列 sticky），长表不必滚到页面底部才能左右滑 */
+@media (min-width: 768px) {
+  .table-scroll {
+    max-height: calc(100vh - 16rem);
+    overflow: auto;
+  }
+  .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .table-scroll td:first-child {
+    background: var(--surface);
+  }
+  .table-scroll tr:nth-child(even) td:first-child {
+    background: var(--canvas);
+  }
+  .table-scroll th:first-child,
+  .table-scroll td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .table-scroll thead th:first-child {
+    z-index: 3; /* 表头 × 首列交叉格 */
+  }
+  /* 列宽治理：换行单元格限制最大宽度，避免长内容把单列撑到无限宽 */
+  .data-table td.wrap {
+    max-width: 12rem;
+  }
+}
+
+/* 备注列：默认 2 行折叠，点击展开 */
+.remark-cell {
+  white-space: normal;
+  word-break: break-word;
+  max-width: 10rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+.remark-cell.expanded {
+  -webkit-line-clamp: unset;
+  max-width: 16rem;
+}
+
+/* v1.9.0（问题 4）：压缩数据表水平间距，改善"左右间距过大" */
+.data-table th.px-3,
+.data-table td.px-3 {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+/* v3.7.0（S7 流式宽度）：<1280px 收起低优先列（th/td 均带 data-lowpri 才整列隐藏），
+   列内数据不丢——入口保留在活动展开区 / 导出表格中 */
+@media (max-width: 1279.98px) {
+  .data-table [data-lowpri] {
+    display: none;
+  }
+}
+
+/* v3.7.0（S7 流式宽度）：管理端视图容器已去 max-w 上限改全宽，
+   极宽屏下限宽避免表单类内容过度拉伸（宽表视图不受此限） */
+@media (min-width: 1536px) {
+  #view-settings,
+  #view-warehouse,
+  #view-batches,
+  #view-calc {
+    max-width: 64rem;
+  }
+}
+
+/* v1.9.0（问题 4）：移动端适配 —— 首列 sticky 对照 + 容器贴边 */
+@media (max-width: 767px) {
+  .data-table th:first-child,
+  .data-table td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface-card);
+    z-index: 1;
+  }
+  .p-6 {
+    padding: 0.875rem;
+  }
+}
+
+/* v3.16.0：订单表型号列可点击 → 商品详情弹窗（按钮重置为文字外观，墨色+虚线下划线，hover 珊瑚） */
+.product-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted var(--muted-soft);
+  text-underline-offset: 3px;
+}
+.product-link:hover {
+  color: var(--primary);
+  text-decoration-color: var(--primary);
+}
+
+/* v3.16.0：商品详情弹窗移动端贴底 bottom sheet —— ≤640px 顶部圆角、全宽、限高内滚动（图片上文下文由 sm: 断点堆叠） */
+@media (max-width: 640px) {
+  #productModal {
+    align-items: flex-end;
+    padding: 0;
+  }
+  #productModal > div {
+    max-width: 100%;
+    max-height: 88vh;
+    border-radius: 1rem 1rem 0 0;
+  }
+}
+
+/* v2.0.0（问题 4 收尾）：移动端订单表卡片视图 —— 窄屏下每行变为一张卡片，
+   td::before 用 data-label 显示列名，避免横向滚动过远 */
+@media (max-width: 640px) {
+  table.responsive-cards thead {
+    display: none;
+  }
+  table.responsive-cards tr {
+    display: block;
+    border: 1px solid var(--hairline);
+    border-radius: 0.5rem;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+  }
+  table.responsive-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    border: none;
+    padding: 0.25rem 0.5rem;
+    white-space: normal;
+  }
+  table.responsive-cards td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: #9ca3af;
+    flex-shrink: 0;
+  }
+}
+
+/* —— v3.23.0 UI polish（对照参考 UI 的差距治理：卡片浮起 / 大圆角 / 输入柔和化 / 按钮反馈） —— */
+
+/* 白卡片：圆角加大 + 双层柔阴影（替代纯细边框的扁平感，弹窗与嵌套卡一并受益） */
+.bg-white.rounded-lg {
+  border-radius: 0.85rem;
+  border-color: var(--hairline);
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 6px 16px rgba(20, 20, 19, 0.05);
+}
+
+/* 输入控件：圆角加大、hover 反馈（焦点珊瑚环已有规则） */
+input.rounded,
+select.rounded,
+textarea.rounded {
+  border-radius: 0.5rem;
+}
+input,
+select,
+textarea {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+input:hover:not(:focus):not([type="checkbox"]):not([type="radio"]),
+select:hover:not(:focus),
+textarea:hover:not(:focus) {
+  border-color: #c9c1b4;
+}
+
+/* 按钮：主操作轻投影 + 按压下沉 */
+.btn-primary {
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 2px rgba(169, 88, 62, 0.28);
+}
+.btn-primary:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* 商品卡（活动管理展开区）：hover 浮起，强化「可操作卡片」感知 */
+[data-pcard] {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+[data-pcard]:hover {
+  box-shadow: 0 2px 6px rgba(20, 20, 19, 0.06), 0 12px 28px rgba(20, 20, 19, 0.09);
+  transform: translateY(-1px);
+}
+
+/* 表头底色柔化：beige 减一档灰度，向参考 UI 的干净表头靠拢 */
+.data-table thead th {
+  background: #f3efe7;
+}
