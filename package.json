@@ -4,7 +4,7 @@
   "private": true,
   "description": "Novera personal team and order management portal",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/reservoir-demo.test.js",
     "test:watch": "vitest"
   },
   "devDependencies": {

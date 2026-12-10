@@ -1,6 +1,6 @@
 // v3.12.0：B3 审计日志（表/RPC 接线/仅 super 查询清理/UI 挂钩）+ B4 推送链路加固
 // （Edge UPSTREAM env 化、body/响应上限、重定向逐跳校验；relay 同款 + 审计端点 + 限频）
-// + B5 迁移机制（schema_migrations 表 + sb.js --migrate）+ CSP 收紧。
+// + B5 迁移机制（schema_migrations 表 + sb.js --migrate）+ GitHub Pages 静态部署。
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,7 +10,7 @@ const ROOT = resolve(__dirname, '..');
 const schema = readFileSync(resolve(ROOT, 'supabase-schema.sql'), 'utf8');
 const edge = readFileSync(resolve(ROOT, 'supabase/functions/qq-relay/index.ts'), 'utf8');
 const relay = readFileSync(resolve(ROOT, 'relay/relay.js'), 'utf8');
-const netlify = readFileSync(resolve(ROOT, 'netlify.toml'), 'utf8');
+const pagesWorkflow = readFileSync(resolve(ROOT, '.github/workflows/deploy.yml'), 'utf8');
 const sbjs = readFileSync(resolve(ROOT, 'scripts/sb.js'), 'utf8');
 
 beforeEach(() => {
@@ -96,11 +96,13 @@ describe('B4 推送链路加固（文本守护）', () => {
     expect(relay).not.toMatch(/pm2 start relay\.js --name qq-relay && pm2 save/);
   });
 
-  it('netlify.toml：connect-src 收紧为白名单（无裸 https:）、移除 jsdelivr', () => {
-    expect(netlify).toMatch(/connect-src 'self' https:\/\/\*\.supabase\.co https:\/\/static\.zwlhome\.com/);
-    expect(netlify).not.toMatch(/connect-src[^;]*https:;/);
-    expect(netlify).not.toMatch(/jsdelivr/);
-    expect(netlify).toMatch(/script-src 'self' 'unsafe-inline' https:\/\/cdn\.tailwindcss\.com;/); // Tailwind 仍 CDN（运行时 JIT）
+  it('GitHub Pages workflow 只构建并发布静态前端文件', () => {
+    expect(pagesWorkflow).toMatch(/mkdir -p _site/);
+    expect(pagesWorkflow).toMatch(/cp index\.html shop\.html _site\//);
+    expect(pagesWorkflow).toMatch(/cp -R css js _site\//);
+    expect(pagesWorkflow).toMatch(/actions\/upload-pages-artifact@v3/);
+    expect(pagesWorkflow).toMatch(/actions\/deploy-pages@v4/);
+    expect(pagesWorkflow).not.toMatch(/netlify/i);
   });
 });
 

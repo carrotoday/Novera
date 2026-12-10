@@ -1,7 +1,7 @@
 ﻿import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const sql = readFileSync('supabase/migrations/013-multiteam-member-read.sql', 'utf8');
+const sql = readFileSync('supabase/migrations/20261209130437_multiteam_member_read_013.sql', 'utf8');
 
 describe('013 多团队团员数据读取安全', () => {
   it('必须验证登录身份和指定团队', () => {

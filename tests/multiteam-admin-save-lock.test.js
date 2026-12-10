@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const sql = readFileSync(
-  'supabase/migrations/20261210002258_multiteam_admin_save_lock.sql',
+  'supabase/migrations/20261210003823_multiteam_admin_save_lock_014.sql',
   'utf8'
 );
 
